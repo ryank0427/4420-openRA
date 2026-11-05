@@ -1,0 +1,37 @@
+---
+ .../Traits/Player/RLSessionManager.cs              |   12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/OpenRA.Mods.Common/Traits/Player/RLSessionManager.cs b/OpenRA.Mods.Common/Traits/Player/RLSessionManager.cs
+index ee9ac91..025e022 100644
+--- a/OpenRA.Mods.Common/Traits/Player/RLSessionManager.cs
++++ b/OpenRA.Mods.Common/Traits/Player/RLSessionManager.cs
+@@ -126,6 +126,7 @@ public static void Initialize(ModData md)
+ 			// Prevents leaked sessions from exhausting server capacity.
+ 			var reaper = new Thread(() =>
+ 			{
++				var lastOrphans = new HashSet<string>();
+ 				while (true)
+ 				{
+ 					Thread.Sleep(30_000); // Check every 30s
+@@ -146,11 +147,18 @@ public static void Initialize(ModData md)
++						var orphans = new HashSet<string>();
+ 						foreach (var kvp in ExternalBotBridge.Sessions)
+ 						{
+ 							if (!SessionStates.ContainsKey(kvp.Key))
+ 							{
+-								Log.Write("rl-bridge", $"Reaping orphaned session entry {kvp.Key}");
+-								kvp.Value.Deactivate();
++								orphans.Add(kvp.Key);
++								if (lastOrphans.Contains(kvp.Key))
++								{
++									Log.Write("rl-bridge", $"Reaping orphaned session entry {kvp.Key}");
++									kvp.Value.Deactivate();
++								}
+ 							}
+ 						}
++
++						lastOrphans = orphans;
+ 					}
+ 					catch (Exception e)
+ 					{

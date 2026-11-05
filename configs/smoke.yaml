@@ -1,0 +1,12 @@
+smoke:
+  pool_name: smoke
+  base_port: 8200
+  tier2_seconds: 180
+  tier3_seconds: 600
+  races_rounds: 30
+  races_sessions: 32
+  races_round_seconds: 40
+
+runner:
+  max_steps: 300
+  progress_seconds: 30

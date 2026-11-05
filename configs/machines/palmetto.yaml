@@ -1,0 +1,6 @@
+# untested
+machine:
+  name: palmetto
+
+paths:
+  data: /scratch/$USER/openra-agent/data

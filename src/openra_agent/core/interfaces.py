@@ -1,0 +1,74 @@
+"""
+component that communicates between agents and servers
+agent -> layer action -> codec -> `Command`s -> `GameClient`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol
+
+from openra_agent.core.types import Command, Observation
+
+if TYPE_CHECKING:
+    from openra_agent.battle.scenario import Scenario
+
+
+class GameClient(Protocol):
+    rejected: list[Command]  # commands refused this episode
+
+    def reset(self, scenario: Scenario) -> Observation: ...
+
+    def step(self, commands: list[Command], ticks: int) -> Observation:
+        ...
+
+    def close(self) -> None: ...
+
+
+class Memory:
+    def update(self, observation: Observation) -> None:
+        pass
+
+
+class LayerAction:
+    """agent output standardized for all agents"""
+
+
+class Agent:
+    """make abc?"""
+    def reset(self) -> None:
+        """clear at episode start"""
+
+    def make_memory(self) -> Memory:
+        return Memory()
+
+    def act(self, state: Observation, memory: Memory) -> LayerAction:
+        raise NotImplementedError
+
+
+class Codec(Protocol):
+    """Turns one layer's action into commands for the current state."""
+
+    def to_commands(self, action: LayerAction, state: Observation) -> list[Command]: ...
+
+
+@dataclass(frozen=True)
+class CommandsAction(LayerAction):
+    """
+    commands that can be returned by a VLA
+    currently placeholder until agent type specific commands are implemented (see squads/actions.py)
+    """
+
+    commands: tuple[Command, ...] = ()
+
+
+class CommandsCodec:
+    """
+    converts VLA actions into commands for the server
+    currently placeholder until agent type specific commands are are implemented (see squads/actions.py)
+    """
+
+    def to_commands(self, action: LayerAction, state: Observation) -> list[Command]:
+        if not isinstance(action, CommandsAction):
+            raise TypeError(f"CommandsCodec can't encode {type(action).__name__}")
+        return list(action.commands)

@@ -1,0 +1,22 @@
+---
+ Dockerfile |   10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/Dockerfile b/Dockerfile
+index 6f7e50d..1c2a62c 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -18,7 +18,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
+ ARG OPENRA_REPO=https://github.com/yxc20089/OpenRA.git
+-ARG OPENRA_BRANCH=bleed
+-ARG OPENRA_CACHE_BUST=0
+-RUN echo "OpenRA cache bust: $OPENRA_CACHE_BUST" && \
+-    git clone --depth=1 --branch "$OPENRA_BRANCH" "$OPENRA_REPO" /src/openra
++ARG OPENRA_COMMIT
++RUN test -n "$OPENRA_COMMIT" || (echo "the OPENRA_COMMIT build arg is required" && exit 1)
++RUN git init -q /src/openra && cd /src/openra && \
++    git remote add origin "$OPENRA_REPO" && \
++    git fetch -q --depth=1 origin "$OPENRA_COMMIT" && \
++    git checkout -q FETCH_HEAD
+ WORKDIR /src/openra
+ 

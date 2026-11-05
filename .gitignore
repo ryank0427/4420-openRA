@@ -1,0 +1,8 @@
+/.idea
+/data/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+configs/local.yaml

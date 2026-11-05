@@ -1,0 +1,74 @@
+[project]
+name = "openra-agent"
+version = "0.1.0"
+description = "An agent that plays OpenRA (Red Alert) with vision-language-action models"
+authors = [
+    { name = "ryank0427", email = "114929069+ryank0427@users.noreply.github.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "openenv-core==0.2.3",
+    "openra-rl==0.4.1",
+    "psutil>=7.2.2",
+    "pyyaml>=6.0.3",
+]
+
+[project.optional-dependencies]
+# PyTorch builds; pick exactly one: `--extra cpu` (laptops, CI) or `--extra cuda` (desktop).
+cpu = [
+    "torch>=2.15.0",
+]
+cuda = [
+    "torch>=2.15.0",
+]
+
+[project.scripts]
+oa = "openra_agent.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+environments = [
+    "sys_platform == 'win32'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+# Use uv's own Python builds, never a Python installed on the machine.
+python-preference = "only-managed"
+
+[tool.uv.sources]
+# macOS takes PyPI's standard build (Apple GPU support) for either extra.
+torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cuda", extra = "cuda", marker = "sys_platform != 'darwin'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "live: needs a running game server; skipped unless pytest runs with --live",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["docs"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]

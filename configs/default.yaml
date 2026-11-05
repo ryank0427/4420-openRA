@@ -1,0 +1,34 @@
+# Add any of these variables to local.yaml to change your current configuration
+machine:
+  name: null      # match one of the machines above
+
+paths:
+  data: data      # path where run results are saved
+
+server:
+  images:
+    amd64: ghcr.io/ryank0427/openra-rl:5dadd449-8a5d2242-p80eadd8c
+    arm64: null   # needs to be built on Mac
+  image: null
+  repository: ghcr.io/ryank0427/openra-rl   # where server is built - needs to be changed for mac?
+  url: http://localhost:8000                # local server
+  pool:
+    containers: 1
+    sessions: 2         # per container
+    base_port: 8100
+    start_timeout: 180
+    memory: null        # max memory per container ex: 3g or null for no limit
+
+runner:
+  ticks_per_step: 10
+  max_steps: 500          # upper limit on episode length
+  progress_seconds: 30    # how often progress reports are printed/stored
+
+smoke:              # values are in configs/smoke.yaml, which `oa smoke` always loads
+  pool_name: null
+  base_port: null
+  tier2_seconds: null
+  tier3_seconds: null
+  races_rounds: null
+  races_sessions: null
+  races_round_seconds: null

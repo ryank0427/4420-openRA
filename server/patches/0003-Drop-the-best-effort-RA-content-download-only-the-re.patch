@@ -1,0 +1,21 @@
+---
+ Dockerfile |   11 -----------
+ 1 file changed, 11 deletions(-)
+
+diff --git a/Dockerfile b/Dockerfile
+index bcad156..e0f99f5 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -119,12 +119,1 @@ COPY openra_env/ /app/openra_env/
+-RUN mkdir -p /root/.config/openra/Content/ra/v2/expand /root/.config/openra/Content/ra/v2/cnc && \
+-    ( curl -sfL --max-time 30 -o /tmp/ra-quickinstall.zip \
+-        https://openra.baxxster.no/openra/ra-quickinstall.zip && \
+-    apt-get update && apt-get install -y --no-install-recommends unzip && \
+-    unzip -o /tmp/ra-quickinstall.zip -d /tmp/ra-content && \
+-    cp /tmp/ra-content/*.mix /root/.config/openra/Content/ra/v2/ && \
+-    cp /tmp/ra-content/expand/* /root/.config/openra/Content/ra/v2/expand/ && \
+-    cp /tmp/ra-content/cnc/* /root/.config/openra/Content/ra/v2/cnc/ && \
+-    rm -rf /tmp/ra-quickinstall.zip /tmp/ra-content && \
+-    apt-get purge -y unzip && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* \
+-    ) || echo "WARNING: RA content download failed (replay viewer will be unavailable)"
+ 

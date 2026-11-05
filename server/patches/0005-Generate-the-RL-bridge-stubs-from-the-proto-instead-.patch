@@ -1,0 +1,13 @@
+---
+ Dockerfile |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Dockerfile b/Dockerfile
+index e0f99f5..b4e0118 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -34,3 +34,3 @@ RUN find . -name '*.sh' -exec sed -i 's/\r$//' {} + && \
+-ENV SKIP_PROTOC=true
++# stubs are older than the proto at the pinned commit and don't compile.
+ RUN make TARGETPLATFORM=unix-generic CONFIGURATION=Release
+ 

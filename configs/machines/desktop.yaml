@@ -1,0 +1,9 @@
+# Windows desktop
+machine:
+  name: desktop
+
+server:
+  pool:
+    containers: 4
+    sessions: 4
+    memory: 3g
