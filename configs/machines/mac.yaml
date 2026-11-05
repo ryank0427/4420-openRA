@@ -1,0 +1,8 @@
+# Mac laptop
+machine:
+  name: mac
+
+server:
+  pool:
+    containers: 1
+    sessions: 2

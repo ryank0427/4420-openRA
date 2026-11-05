@@ -1,0 +1,7 @@
+openra_rl:
+  repo: https://github.com/yxc20089/OpenRA-RL.git
+  commit: 5dadd449c912ac2d4021cc8ed84fc0b385b1543c   # main
+
+openra:
+  repo: https://github.com/yxc20089/OpenRA.git
+  commit: 8a5d224223e0498e006a7350a9767a87bd45a708   # bleed

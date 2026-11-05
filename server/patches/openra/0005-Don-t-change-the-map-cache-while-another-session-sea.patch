@@ -1,0 +1,17 @@
+
+---
+ .../Traits/Player/RLSessionManager.cs              |    1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/OpenRA.Mods.Common/Traits/Player/RLSessionManager.cs b/OpenRA.Mods.Common/Traits/Player/RLSessionManager.cs
+index 025e022..a9c47ae 100644
+--- a/OpenRA.Mods.Common/Traits/Player/RLSessionManager.cs
++++ b/OpenRA.Mods.Common/Traits/Player/RLSessionManager.cs
+@@ -486,6 +486,7 @@ static void InitSession(string sessionId, string mapName, string bots, int seed)
+ 			//    World construction (~300ms per session). 64 sessions ≈ 19s total.
+ 			Log.Write("rl-bridge", $"Session {sessionId}: Creating world");
+ 			lock (WorldCreateLock)
++			lock (MapCacheLock)
+ 			{
+ 				Game.OrderManager = orderManager;
+ 				ExternalBotBridge.NextSessionId = sessionId;

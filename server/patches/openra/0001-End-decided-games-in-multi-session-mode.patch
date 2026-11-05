@@ -1,0 +1,19 @@
+---
+ .../Traits/Player/ExternalBotBridge.cs             |    4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/OpenRA.Mods.Common/Traits/Player/ExternalBotBridge.cs b/OpenRA.Mods.Common/Traits/Player/ExternalBotBridge.cs
+index 998a147..99fe252 100644
+--- a/OpenRA.Mods.Common/Traits/Player/ExternalBotBridge.cs
++++ b/OpenRA.Mods.Common/Traits/Player/ExternalBotBridge.cs
+@@ -320,6 +320,10 @@ void ITick.Tick(Actor self)
+ 			if (!IsEnabled || self.World.IsLoadingGameSave)
+ 				return;
+ 
++			if (MultiSessionMode && !world.IsGameOver
++				&& world.Players.All(p => p.NonCombatant || p.WinState != WinState.Undefined || !p.HasObjectives))
++				world.EndGame();
++
+ 			// Detect game over in Tick (IGameOver.GameOver doesn't fire on Player traits)
+ 			if (!gameOverHandled && world.IsGameOver)
+ 			{

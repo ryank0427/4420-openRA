@@ -1,0 +1,29 @@
+---
+ OpenRA.Game/Sound/Sound.cs |    7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/OpenRA.Game/Sound/Sound.cs b/OpenRA.Game/Sound/Sound.cs
+index 4cf73d1..11c559e 100644
+--- a/OpenRA.Game/Sound/Sound.cs
++++ b/OpenRA.Game/Sound/Sound.cs
+@@ -113,6 +113,10 @@ public void SetListenerPosition(WPos position)
+ 
+ 		ISound Play(SoundType type, Player player, string name, bool headRelative, WPos pos, float volumeModifier = 1f, bool loop = false)
+ 		{
++			// See PlayPredefined.
++			if (Game.IsMultiSession)
++				return null;
++
+ 			if (string.IsNullOrEmpty(name) || DisableAllSounds || (DisableWorldSounds && type == SoundType.World))
+ 				return null;
+ 
+@@ -362,6 +366,9 @@ public bool PlayPredefined(SoundType soundType, Ruleset ruleset, Player player,
+ 		{
+ 			ArgumentNullException.ThrowIfNull(ruleset);
+ 
++			if (Game.IsMultiSession)
++				return false;
++
+ 			if (definition == null || DisableAllSounds || (DisableWorldSounds && soundType == SoundType.World))
+ 				return false;
+ 

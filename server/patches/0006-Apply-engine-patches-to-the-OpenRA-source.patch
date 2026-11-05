@@ -1,0 +1,15 @@
+---
+ Dockerfile |    3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/Dockerfile b/Dockerfile
+index b4e0118..c59bdf1 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -24,3 +24,6 @@ RUN git init -q /src/openra && cd /src/openra && \
+     git checkout -q FETCH_HEAD
+ WORKDIR /src/openra
++
++COPY docker/openra-patches/ /src/openra-patches/
++RUN git apply /src/openra-patches/*.patch
+ 

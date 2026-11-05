@@ -1,0 +1,8 @@
+# Windows laptop
+machine:
+  name: laptop-windows
+
+server:
+  pool:
+    containers: 1
+    sessions: 2
