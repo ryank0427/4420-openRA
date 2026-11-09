@@ -1,0 +1,14 @@
+---
+ Dockerfile |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Dockerfile b/Dockerfile
+index e0f99f5..b4e0118 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -34,3 +34,3 @@ RUN find . -name '*.sh' -exec sed -i 's/\r$//' {} + && \
+-# Use the checked-in generated RL bridge stubs from the upstream OpenRA repo.
++# Use updated generated RL bridge stubs to avoid the ARM64 MSBuild protoc crash.
+ ENV SKIP_PROTOC=true
+ RUN make TARGETPLATFORM=unix-generic CONFIGURATION=Release
+ 
