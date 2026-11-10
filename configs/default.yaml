@@ -7,7 +7,7 @@ paths:
 
 server:
   images:
-    amd64: ghcr.io/ryank0427/openra-rl:5dadd449-8a5d2242-p80eadd8c
+    amd64: ghcr.io/ryank0427/openra-rl:5dadd449-8a5d2242-p8f80b794
     arm64: null   # needs to be built on Mac
   image: null
   repository: ghcr.io/ryank0427/openra-rl   # where server is built - needs to be changed for mac?
