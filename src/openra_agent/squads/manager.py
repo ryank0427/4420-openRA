@@ -1,6 +1,5 @@
 """
-squad agent
-- move to agents folder?
+an Agent wrapper that runs one agent per squad, each commanding only its own squad, all in the same step
 """
 
 from collections.abc import Callable
