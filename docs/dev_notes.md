@@ -8,6 +8,14 @@
 - uv run oa stop
   - terminate all running project processes
 
+## Testing Commands
+#### Offline Tests
+- uv run --locked pytest -q
+
+#### Live Tests
+- uv run oa server up --set server.pool.base_port=8000
+- uv run --locked pytest tests/live --live -q
+- uv run oa server down
 
 ## Potential Issues
 - Engine Patch 0005: slows performance waiting on locked map file
