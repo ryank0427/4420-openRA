@@ -19,7 +19,7 @@ See dev_plan_step_info.md for what each feature depends on
    2. Run parallel server pools - complete
 3. Battles
    1. Scenario spec, unit costs and validator - complete
-   2. Battle environment and rewards
+   2. Battle environment and rewards - in progress
    3. Scenario load and save
    4. Map generator (terrain)
    5. Scenario generator
