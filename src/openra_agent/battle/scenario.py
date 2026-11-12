@@ -13,6 +13,7 @@ Cell = tuple[int, int]
 class EnemyControl(Enum):
     """the names of enemy control agents"""
     HUNT = "hunt"
+    HOLD = 'hold'
     BOT = "bot"  # one of the openRA bots
 
 
