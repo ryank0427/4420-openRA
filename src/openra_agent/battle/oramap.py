@@ -6,10 +6,13 @@ import io
 import struct
 import uuid
 import zipfile
+from collections.abc import Iterable
 
-from openra_agent.battle.scenario import EnemyControl, Scenario, UnitSpec
+from openra_agent.battle.scenario import Cell, EnemyControl, Scenario, UnitSpec
+from openra_agent.battle.validate import validate
 
 CLEAR_TEMPLATE = 255
+WATER_TEMPLATE = 1
 OWN_PLAYER = "Multi1"  # name
 AI_SLOT = "Multi0"  # name
 ENEMY_PLAYER = "Enemy"
@@ -18,21 +21,26 @@ ENEMY_FACING = 256  # west
 
 
 def write_oramap(scenario: Scenario) -> bytes:
-    _check_bounds(scenario)
+    validate(scenario)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("map.bin", map_bin(scenario.width, scenario.height))
+        archive.writestr("map.bin", map_bin(scenario.width, scenario.height, scenario.water))
         archive.writestr("map.yaml", map_yaml(scenario))
         archive.writestr("rules.yaml", rules_yaml(scenario.fog))
         archive.writestr("battle.lua", battle_lua(scenario.enemy_control))
     return buffer.getvalue()
 
 
-def map_bin(width: int, height: int) -> bytes:
+def map_bin(width: int, height: int, water: Iterable[Cell] = ()) -> bytes:
     cells = width * height
+    water = set(water)
     header = struct.pack("<BHHIII", 2, width, height, 17, 0, 17 + 3 * cells)
     tiles = b"".join(
-        struct.pack("<HB", CLEAR_TEMPLATE, (x * 7 + y * 13) % 16) for x in range(width) for y in range(height)
+        struct.pack("<HB", WATER_TEMPLATE, 0)
+        if (x, y) in water
+        else struct.pack("<HB", CLEAR_TEMPLATE, (x * 7 + y * 13) % 16)
+        for x in range(width)
+        for y in range(height)
     )
     return header + tiles + bytes(2 * cells)
 
@@ -73,9 +81,13 @@ def map_yaml(scenario: Scenario) -> str:
         f"\t\tEnemies: {OWN_PLAYER}",
         "Actors:",
     ]
-    actors = [("mpspawn", "Neutral", *_centre(enemy), None), ("mpspawn", "Neutral", *_centre(own), None)]
+    actors = [("mpspawn", "Neutral", *_centre(own), None)] * 2
     actors += [(spec.type, OWN_PLAYER, spec.x, spec.y, _facing(spec, OWN_FACING)) for spec in own]
-    actors += [(spec.type, ENEMY_PLAYER, spec.x, spec.y, _facing(spec, ENEMY_FACING)) for spec in enemy]
+    enemy_owner = AI_SLOT if scenario.enemy_control is EnemyControl.BOT else ENEMY_PLAYER
+    actors += [(spec.type, enemy_owner, spec.x, spec.y, _facing(spec, ENEMY_FACING)) for spec in enemy]
+    actors += [
+        (tree.type, "Neutral", tree.x, tree.y, None) for tree in scenario.trees
+    ]
     for index, (actor_type, owner, x, y, facing) in enumerate(actors):
         lines += [f"\tActor{index}: {actor_type}", f"\t\tOwner: {owner}", f"\t\tLocation: {x},{y}"]
         if facing is not None:
@@ -129,13 +141,3 @@ def _centre(specs) -> tuple[int, int]:
 
 def _facing(spec: UnitSpec, default: int) -> int:
     return default if spec.facing is None else spec.facing
-
-
-def _check_bounds(scenario: Scenario) -> None:
-    if not scenario.own or not scenario.enemy:
-        raise ValueError(
-            f"scenario {scenario.name!r}: each side needs at least one unit"
-        )
-    for spec in (*scenario.own, *scenario.enemy):
-        if not (1 <= spec.x <= scenario.width - 2 and 1 <= spec.y <= scenario.height - 2):
-            raise ValueError(f"scenario {scenario.name!r}: {spec} is outside the bounds of the map")
