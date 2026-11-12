@@ -52,7 +52,7 @@ class LiveGameClient:
         map_data = base64.b64encode(self.map_writer(scenario)).decode("ascii")
         env = self._connected()
         try:
-            start = env.reset(map_data=map_data, map_name=map_name, bot_type=self.bot_type).observation
+            start = env.reset(map_data=map_data, map_name=map_name, bot_type=self._bot_for(scenario)).observation
             first = _with_done_and_reward(env.step(OpenRAAction(commands=[])))
         except Exception as error:
             self._drop()
@@ -63,7 +63,7 @@ class LiveGameClient:
                 f"the server advanced {advanced} ticks in one step, expected {self.ticks_per_step}: "
                 f"start its container with TICKS_PER_STEP={self.ticks_per_step}"
             )
-        log.debug("reset %s as %s, tick %d", scenario.name, map_name, first.tick)
+        log.debug("reset %s as %s (bot %r), tick %d", scenario.name, map_name, self._bot_for(scenario), first.tick)
         return self._convert(first)
 
     def step(self, commands: list[Command], ticks: int) -> Observation:
@@ -85,6 +85,11 @@ class LiveGameClient:
 
     def close(self) -> None:
         self._drop()
+
+    def _bot_for(self, scenario: Scenario) -> str:
+        if scenario.enemy_control.value == "bot" and scenario.bot:
+            return scenario.bot
+        return self.bot_type
 
     def _own_orders_only(self, commands: list[Command]) -> list[Command]:
         """stops agent from sending commands to enemy team"""

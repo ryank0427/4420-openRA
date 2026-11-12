@@ -49,7 +49,7 @@ def problems(scenario: Scenario) -> list[str]:
     elif width < SMALLEST_MAP or height < SMALLEST_MAP:
         sized = False
         found.append(
-            f"the map is {width}x{height}; it must be at least {SMALLEST_MAP}x{SMALLEST_MAP}, "
+            f"the map is {width}x{height}; it must be at least {SMALLEST_MAP}x{SMALLEST_MAP}"
         )
     control = scenario.enemy_control
     if not isinstance(control, EnemyControl):

@@ -104,7 +104,9 @@ def step_line(step: int, after: Observation, events: list[str]) -> str:
 
 def header_line(scenario: Scenario) -> str:
     own, enemy = len(scenario.own), len(scenario.enemy)
-    control = "hunts" if scenario.enemy_control is EnemyControl.HUNT else "holds"
+    control = {EnemyControl.HUNT: "hunts", EnemyControl.HOLD: "holds"}.get(
+        scenario.enemy_control, f"is the {scenario.bot} bot"
+    )
     fog = "fog on: the enemy column counts only units in sight" if scenario.fog else "fog off"
     return f"{scenario.name}: {own} v {enemy}, {scenario.width}x{scenario.height}, enemy {control}, {fog}"
 

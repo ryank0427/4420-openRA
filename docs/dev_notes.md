@@ -13,7 +13,6 @@
 - Engine Patch 0005: slows performance waiting on locked map file
 - 2v2 battles not supported, adding a patch for this feature could be done
   - Not worth looking into until 1v1 agents can be successfully made
-- bug having to do with observing fog exists somewhere in this project (not openRA or openRA-RL)
 - health is not an accurate representation of if a server is having an issue or not
 - enemy AI bots from openRA just stand there for these small scale battles
   - hunt and hold lua script controls them for small scale battles

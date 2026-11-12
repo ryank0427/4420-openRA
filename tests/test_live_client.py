@@ -1,11 +1,13 @@
 """The live client's logic, against a stand-in for the OpenRA-RL connection (no server needed)."""
 
+import dataclasses
 from types import SimpleNamespace
 
 import pytest
 from openra_env.models import EconomyInfo, MapInfoModel, MilitaryInfo, OpenRAObservation, UnitInfoModel
 
 from openra_agent.battle.examples import small_battle
+from openra_agent.battle.scenario import EnemyControl
 from openra_agent.core.live_client import LiveGameClient, SessionLost, _to_command_model
 from openra_agent.core.types import Command, Result, Verb
 
@@ -85,6 +87,22 @@ def test_reset_uploads_a_new_map_and_returns_the_first_real_state():
     (tank,) = obs.own_units  # buildings are left out
     assert (tank.actor_id, tank.hp, tank.attack_range, tank.is_idle) == (5, 0.5, 4.5, False)
     assert obs.enemy_units[0].attack_range == 5.0
+
+
+def test_reset_sends_the_scenarios_bot_when_the_enemy_is_one():
+    stand_in = StandIn([raw(0), raw(10)])
+    scenario = dataclasses.replace(small_battle(0), enemy_control=EnemyControl.BOT, bot="normal")
+    client_with(stand_in).reset(scenario)
+    assert stand_in.reset_kwargs["bot_type"] == "normal"
+
+
+@pytest.mark.parametrize("control", [EnemyControl.HUNT, EnemyControl.HOLD])
+def test_reset_keeps_the_clients_bot_type_when_the_enemy_isnt_a_bot(control):
+    stand_in = StandIn([raw(0), raw(10)])
+    client = client_with(stand_in)
+    client.bot_type = "easy"
+    client.reset(small_battle(0, enemy_control=control))
+    assert stand_in.reset_kwargs["bot_type"] == "easy"
 
 
 def test_two_resets_never_reuse_a_map_name():

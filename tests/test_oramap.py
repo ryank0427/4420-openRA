@@ -25,6 +25,15 @@ def test_map_bin_layout():
     assert template == 255 and 0 <= index < 16
 
 
+def test_both_spawn_points_are_at_our_centre():
+    scenario = Scenario("t", 20, 12, [UnitSpec("e1", 3, 5), UnitSpec("e1", 6, 8)], [UnitSpec("e3", 15, 5)])
+    with zipfile.ZipFile(io.BytesIO(write_oramap(scenario))) as archive:
+        lines = archive.read("map.yaml").decode().splitlines()
+    spawns = [index for index, line in enumerate(lines) if line.endswith(": mpspawn")]
+    assert len(spawns) == 2
+    assert [lines[index + 2] for index in spawns] == ["\t\tLocation: 4,6"] * 2
+
+
 def test_map_yaml_players_and_actors():
     scenario = Scenario("t", 20, 12, [UnitSpec("e1", 3, 5), UnitSpec("1tnk", 4, 6)], [UnitSpec("e3", 15, 5)])
     with zipfile.ZipFile(io.BytesIO(write_oramap(scenario))) as archive:
