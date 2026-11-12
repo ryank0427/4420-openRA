@@ -16,10 +16,9 @@ This is a navigational aid to track the utility/role of each file and directory 
 - presets.py(outline only): loads and saves Scenarios for putting an agent in a specific situation
 - rewards.py(outline only): calculates the reward value for a given step
 - scenario.py: describes the starting state of a single battle
-  - current implementation was minimum necessary to complete all the live battle testing
-  - additional fields such as locations of trees or an objective from the Captain agent can be added in future
+- terrain.py: describes trees and water on map
 - units.py(outline only): defines unit names and costs within game and calculates the total cost of a group of units
-- validate.py(outline only): checks if a given Scenario has values that would cause a server error 
+- validate.py: checks if a given Scenario has values that would cause a server error 
   - example: a unit outside the map
 - view.py: temporary file that prints battle information for testing purposes until the recorder is created
 
