@@ -20,7 +20,7 @@ See dev_plan_step_info.md for what each feature depends on
 3. Battles
    1. Scenario spec, unit costs and validator - complete
    2. Battle environment and rewards - complete
-   3. Scenario load and save - in progress
+   3. Scenario load and save - complete
    4. Map generator (terrain)
    5. Scenario generator
 4. Squads
