@@ -24,6 +24,14 @@ runner:
   max_steps: 500          # upper limit on episode length
   progress_seconds: 30    # how often progress reports are printed/stored
 
+battle:
+  reward:             # damage and kill are fractions of total army by cost
+    damage: 1.0       # damage dealt - damage taken
+    kill: 1.0         # units killed - units lost
+    win: 10.0
+    draw: 0.0
+    lose: -10.0
+
 smoke:              # values are in configs/smoke.yaml, which `oa smoke` always loads
   pool_name: null
   base_port: null

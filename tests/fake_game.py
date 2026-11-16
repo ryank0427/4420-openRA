@@ -1,7 +1,7 @@
 """A fake game behind the `GameClient` protocol, for tests only: nothing in the package uses it.
 
 It lets CI test code that needs a game to react to its orders, with no server and no Docker. A plumbing test, not a
-simulator: an open grid of cells, units with hp, range and sight, hunt and hold enemies, fog, and a result. Units move one cell at a time (diagonals allowed) and may share cells. Nothing here is tuned
+simulator: an open grid of cells, units with hp, range and sight, hunt and hold enemies, fog, a result, and the cost of units killed on each side. Units move one cell at a time (diagonals allowed) and may share cells. Nothing here is tuned
 to match Red Alert, and no result from it says anything about real play.
 """
 
@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from openra_agent.battle.scenario import EnemyControl, Scenario
+from openra_agent.battle.units import COSTS
 from openra_agent.core.types import Command, Observation, Result, Unit, Verb
 
 MAX_TICKS_PER_STEP = 5000  # the server's FastAdvance limit
@@ -68,6 +69,9 @@ class FakeGame:
         self._result: Result | None = None
         self._closed = False
         self.rejected: list[Command] = []
+        # like the server's military stats: credits killed and lost, which fog doesn't hide
+        self._kills_cost = 0
+        self._deaths_cost = 0
 
     def reset(self, scenario: Scenario) -> Observation:
         self._check_open()
@@ -77,6 +81,7 @@ class FakeGame:
         self._result = None
         self.rejected = []
         self._units = {}
+        self._kills_cost = self._deaths_cost = 0
         sides = [(Side.OWN, spec) for spec in scenario.own] + [(Side.ENEMY, spec) for spec in scenario.enemy]
         for actor_id, (side, spec) in enumerate(sides, start=1):
             stats = STATS.get(spec.type, DEFAULT_STATS)
@@ -180,6 +185,11 @@ class FakeGame:
         target.hp -= unit.stats.damage
         if target.hp <= 0:
             del self._units[target.actor_id]
+            cost = COSTS.get(target.type, 0)
+            if target.side is Side.ENEMY:
+                self._kills_cost += cost
+            else:
+                self._deaths_cost += cost
 
     def _move_towards(self, unit: _Unit, x: int, y: int) -> None:
         if (unit.x, unit.y) == (x, y):
@@ -219,6 +229,8 @@ class FakeGame:
             enemy_units=tuple(_view(u) for u in sorted(enemies, key=lambda u: u.actor_id)),
             done=self._result is not None,
             result=self._result,
+            kills_cost=self._kills_cost,
+            deaths_cost=self._deaths_cost,
         )
 
     def _check_open(self) -> None:

@@ -136,6 +136,9 @@ class LiveGameClient:
             enemy_units=tuple(_to_unit(u) for u in raw.visible_enemies if not u.is_building),
             done=raw.done,
             result=Result(raw.result) if raw.result in ("win", "lose") else None,
+            kills_cost=raw.military.kills_cost,
+            deaths_cost=raw.military.deaths_cost,
+            server_reward=None if raw.reward is None else float(raw.reward),
         )
         return self._last
 

@@ -70,3 +70,6 @@ class Observation:
     enemy_units: tuple[Unit, ...]
     done: bool = False
     result: Result | None = None
+    kills_cost: int | None = None  # total cost of the enemy units killed
+    deaths_cost: int | None = None  # total cost of friendly units killed
+    server_reward: float | None = None  # reward calculated by openRA-RL
