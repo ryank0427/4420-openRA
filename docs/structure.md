@@ -9,15 +9,15 @@ This is a navigational aid to track the utility/role of each file and directory 
   - the data recorded from this agent's play will be used as the first step of training the VLA agent
 
 ### battle/: prepares a fight, loads it to the server, and evaluates how it's going/how it went
-- env.py(outline only): wrappers for communicating with the game client
+- env.py: plays one battle step by step on a game client, scores each step, and summarizes the battle
 - examples.py: temporary file that generates a Scenario for testing
 - generator.py(outline only): creates varied random Scenarios for agents to begin battling from during training
 - oramap.py: tool that converts a Scenario into bytes for the game client (LiveGameClient)
-- presets.py(outline only): loads and saves Scenarios for putting an agent in a specific situation
-- rewards.py(outline only): calculates the reward value for a given step
+- presets.py: loads and saves Scenarios as .yaml files for putting an agent in a specific situation
+- rewards.py: calculates the reward value for a given step
 - scenario.py: describes the starting state of a single battle
 - terrain.py: describes trees and water on map
-- units.py(outline only): defines unit names and costs within game and calculates the total cost of a group of units
+- units.py: defines unit names and costs within game and calculates the total cost of a group of units
 - validate.py: checks if a given Scenario has values that would cause a server error 
   - example: a unit outside the map
 - view.py: temporary file that prints battle information for testing purposes until the recorder is created
