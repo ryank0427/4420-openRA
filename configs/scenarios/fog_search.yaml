@@ -1,0 +1,20 @@
+name: fog_search
+description: >-
+  Fog of war: our squad starts in the top-left corner and the enemy squad waits, out of sight, in
+  the bottom-right. Tests searching the map as a group, then engaging once contact is made.
+width: 40
+height: 30
+enemy_control: hold
+fog: true
+own:
+  - {type: e1, x: 5, y: 5, facing: 640}
+  - {type: e1, x: 7, y: 5, facing: 640}
+  - {type: e3, x: 6, y: 7, facing: 640}
+enemy:
+  - {type: e1, x: 33, y: 23, facing: 128}
+  - {type: e1, x: 35, y: 23, facing: 128}
+  - {type: e1, x: 34, y: 25, facing: 128}
+trees:
+  - {type: tc05, x: 18, y: 12}
+  - {type: t01, x: 26, y: 8}
+  - {type: t06, x: 12, y: 20}

@@ -1,0 +1,17 @@
+name: rifle_3v3_triangle
+description: >-
+  3 riflemen against 3 enemy riflemen on a flat, empty map. Both squads stand in mirrored triangles
+  (apex towards the enemy) 7 cells apart at the apexes, just outside rifle range (5 cells). The enemy
+  holds its ground.
+width: 32
+height: 24
+enemy_control: hold
+fog: false
+own:                                        # facing 768 = east, towards the enemy
+  - {type: e1, x: 12, y: 11, facing: 768}   # apex
+  - {type: e1, x: 10, y: 9, facing: 768}
+  - {type: e1, x: 10, y: 13, facing: 768}
+enemy:                                      # the mirror image across x = 15.5; facing 256 = west
+  - {type: e1, x: 19, y: 11, facing: 256}   # apex
+  - {type: e1, x: 21, y: 9, facing: 256}
+  - {type: e1, x: 21, y: 13, facing: 256}
