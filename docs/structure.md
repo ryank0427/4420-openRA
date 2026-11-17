@@ -11,7 +11,7 @@ This is a navigational aid to track the utility/role of each file and directory 
 ### battle/: prepares a fight, loads it to the server, and evaluates how it's going/how it went
 - env.py: plays one battle step by step on a game client, scores each step, and summarizes the battle
 - examples.py: temporary file that generates a Scenario for testing
-- generator.py(outline only): creates varied random Scenarios for agents to begin battling from during training
+- generator.py: creates varied random Scenarios for agents to begin battling from during training
 - oramap.py: tool that converts a Scenario into bytes for the game client (LiveGameClient)
 - presets.py: loads and saves Scenarios as .yaml files for putting an agent in a specific situation
 - rewards.py: calculates the reward value for a given step

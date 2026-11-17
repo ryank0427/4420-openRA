@@ -22,7 +22,7 @@ See dev_plan_step_info.md for what each feature depends on
    2. Battle environment and rewards - complete
    3. Scenario load and save - complete
    4. Map generator (terrain) -  complete
-   5. Scenario generator - in progress
+   5. Scenario generator - complete
 4. Squads
    1. Squad tracker
    2. Squad manager
