@@ -17,14 +17,14 @@ See dev_plan_step_info.md for what each feature depends on
 2. Servers - complete
    1. Run a headless game server - complete
    2. Run parallel server pools - complete
-3. Battles
+3. Battles - complete
    1. Scenario spec, unit costs and validator - complete
    2. Battle environment and rewards - complete
    3. Scenario load and save - complete
    4. Map generator (terrain) -  complete
    5. Scenario generator - complete
 4. Squads
-   1. Squad tracker
+   1. Squad tracker - in progress
    2. Squad manager
    3. Squad action and codec
    4. Objectives
