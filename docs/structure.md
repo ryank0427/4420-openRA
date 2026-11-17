@@ -16,7 +16,7 @@ This is a navigational aid to track the utility/role of each file and directory 
 - presets.py: loads and saves Scenarios as .yaml files for putting an agent in a specific situation
 - rewards.py: calculates the reward value for a given step
 - scenario.py: describes the starting state of a single battle
-- terrain.py: describes trees and water on map
+- terrain.py: describes trees and water on map + generates random terrain for generated battles
 - units.py: defines unit names and costs within game and calculates the total cost of a group of units
 - validate.py: checks if a given Scenario has values that would cause a server error 
   - example: a unit outside the map
