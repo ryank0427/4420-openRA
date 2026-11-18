@@ -55,5 +55,4 @@ This is a navigational aid to track the utility/role of each file and directory 
   - example: 2 squads decide to take 2 different actions that must be combined into a single Command for the game
   - example: a squad does not need the portion of the observation containing the health of units in a different squad
 - objectives.py(outline only): defines objectives given from captain agent to a given squad
-- tracker.py(outline only): tracks and updated which squad each unit is a part of
-  - units are assigned a 'slot' on the squad so their information stays at the same input nodes of the VLA across each step
+- tracker.py: SquadTracker tracks which squad each of our units is in, and which enemies each squad tracks
