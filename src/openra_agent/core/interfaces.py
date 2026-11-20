@@ -36,6 +36,10 @@ class LayerAction:
 
 class Agent:
     """make abc?"""
+    def start_battle(self, scenario: Scenario) -> None:
+        """Give the agent the scenario before the battle starts"""
+        pass
+
     def reset(self) -> None:
         """clear at episode start"""
 

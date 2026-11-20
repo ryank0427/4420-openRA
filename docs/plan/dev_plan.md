@@ -25,7 +25,7 @@ See dev_plan_step_info.md for what each feature depends on
    5. Scenario generator - complete
 4. Squads
    1. Squad tracker - complete
-   2. Squad manager
+   2. Squad manager - complete
    3. Squad action and codec
    4. Objectives
 5. Agent evaluation
