@@ -24,7 +24,7 @@ See dev_plan_step_info.md for what each feature depends on
    4. Map generator (terrain) -  complete
    5. Scenario generator - complete
 4. Squads
-   1. Squad tracker
+   1. Squad tracker - complete
    2. Squad manager
    3. Squad action and codec
    4. Objectives
