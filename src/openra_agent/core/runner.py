@@ -43,6 +43,7 @@ def run_episode(
     """episodes are currently 1 battle"""
     started = time.monotonic()
     agent.reset()
+    agent.start_battle(scenario)
     memory = agent.make_memory()
     observation = client.reset(scenario)
     steps = 0

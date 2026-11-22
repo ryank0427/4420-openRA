@@ -10,6 +10,7 @@ This is a navigational aid to track the utility/role of each file and directory 
 
 ### battle/: prepares a fight, loads it to the server, and evaluates how it's going/how it went
 - env.py: plays one battle step by step on a game client, scores each step, and summarizes the battle
+  - play_battle calls agent.reset, then agent.start_battle, then agent.make_memory, like run_episode
 - examples.py: temporary file that generates a Scenario for testing
 - generator.py: creates varied random Scenarios for agents to begin battling from during training
 - oramap.py: tool that converts a Scenario into bytes for the game client (LiveGameClient)
@@ -28,7 +29,8 @@ This is a navigational aid to track the utility/role of each file and directory 
   - CommandsAction and CommandsCodec are placeholders until specific versions for the Squad, Economy, and Captain agents are needed
 - live_client.py: communicates with the server directly
 - provenance.py: records information about a given run including the device and github status to help with troubleshooting
-- runner.py: contains a function to run an episode with 1 battle
+- runner.py: contains a function to run an episode with 1 battle; calls agent.reset, then agent.start_battle, then agent.make_memory
+  - Agent.reset() then Agent.start_battle() then Agent.make_memory()
 - types.py: defines data types used for all game related features
 
 ### eval/: measures how well an agent can perform
@@ -51,8 +53,8 @@ This is a navigational aid to track the utility/role of each file and directory 
 
 ### squads/: layer containing features specific to squad implementation
 - action.py(outline only): defines what a squad can do, includes action encoding/decoding and conversion SquadAction->Command
-- manager.py(outline only): wraps Agent to manage information flow in/out of each squad
-  - example: 2 squads decide to take 2 different actions that must be combined into a single Command for the game
-  - example: a squad does not need the portion of the observation containing the health of units in a different squad
+- manager.py: SquadManager wraps one Agent to manage information flow in/out of each squad
+  - uses a single policy to make decisions for each individual squad
+  - squad agents still use placeholder CommandsAction until 4.3 adds SquadAction and SquadCodec
 - objectives.py(outline only): defines objectives given from captain agent to a given squad
 - tracker.py: SquadTracker tracks which squad each of our units is in, and which enemies each squad tracks

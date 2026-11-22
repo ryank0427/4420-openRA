@@ -4,7 +4,7 @@ from fake_game import FakeGame
 from openra_agent.agents.random import RandomAgent
 from openra_agent.battle.examples import small_battle
 from openra_agent.battle.scenario import EnemyControl
-from openra_agent.core.interfaces import CommandsAction, CommandsCodec, LayerAction, Memory
+from openra_agent.core.interfaces import Agent, CommandsAction, CommandsCodec, LayerAction, Memory
 from openra_agent.core.runner import run_episode
 from openra_agent.core.types import Command, Observation, Verb
 
@@ -30,7 +30,7 @@ def test_a_seeded_battle_repeats_exactly():
     ]
 
 
-class Recorder:
+class Recorder(Agent):
     """An agent that records what it was given, and never orders anything."""
 
     def __init__(self) -> None:

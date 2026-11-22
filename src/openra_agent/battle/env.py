@@ -117,6 +117,7 @@ def play_battle(
 ) -> BattleSummary:
     started = time.monotonic()
     agent.reset()
+    agent.start_battle(scenario)
     memory = agent.make_memory()
     first = observation = env.reset(scenario)
     totals = RewardTerms()
