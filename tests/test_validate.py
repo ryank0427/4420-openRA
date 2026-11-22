@@ -44,7 +44,9 @@ def test_example_battles_are_valid():
         ),
         (
             battle(own=[UnitSpec("tank", 3, 5)]),
-            ["own[0] tank at (3,5): unknown unit type 'tank', see UNIT_TYPES in battle/units.py for valid options"],
+            [
+                "own[0] tank at (3,5): unknown unit type 'tank', see UNIT_TYPES in battle/units.py for valid options"
+            ],
         ),
     ],
     ids=[

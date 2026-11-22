@@ -109,7 +109,6 @@ class ServerState:
 
 
 class Docker:
-
     def __init__(self, timeout: float = 120.0) -> None:
         self.timeout = timeout
 

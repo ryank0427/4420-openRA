@@ -30,6 +30,3 @@ def small_battle(
     own = group(own_units, width // 2 - 8)
     enemy = group(enemy_units, width // 2 + 8)
     return Scenario(f"small_{seed}", width, height, own, enemy, enemy_control, fog)
-
-
-

@@ -35,9 +35,7 @@ def preset_path(name_or_path: str | Path) -> Path:
     if path.suffix in SUFFIXES:
         return path
     if not NAME_PATTERN.fullmatch(str(name_or_path)):
-        raise ValueError(
-            f"{str(name_or_path)!r} is not the name of a preset"
-        )
+        raise ValueError(f"{str(name_or_path)!r} is not the name of a preset")
     return PRESETS_DIR / f"{name_or_path}.yaml"
 
 

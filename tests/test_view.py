@@ -9,7 +9,9 @@ from openra_agent.battle.scenario import EnemyControl
 from openra_agent.battle.view import header_line
 
 
-@pytest.mark.parametrize(("control", "text"), [(EnemyControl.HUNT, "enemy hunts"), (EnemyControl.HOLD, "enemy holds")])
+@pytest.mark.parametrize(
+    ("control", "text"), [(EnemyControl.HUNT, "enemy hunts"), (EnemyControl.HOLD, "enemy holds")]
+)
 def test_header_says_how_the_enemy_is_controlled(control, text):
     assert text in header_line(small_battle(0, enemy_control=control))
 

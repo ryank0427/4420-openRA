@@ -14,9 +14,7 @@ import psutil
 PROJECT_NAME = 'name = "openra-agent"'
 PROCESS_NAMES = ("python", "oa", "pytest")
 EDITOR_TOOLS = ("lsp", "language", "debugpy", "ruff", "mypy")
-IMAGE_LABEL = (
-    "openra-agent.patches-sha256"
-)
+IMAGE_LABEL = "openra-agent.patches-sha256"
 POOL_LABEL = "openra-agent.pool"
 WAIT_SECONDS = 5.0
 PASSES = 3
@@ -53,9 +51,7 @@ def find_processes() -> list[psutil.Process]:
     keep = {me.pid, *(parent.pid for parent in me.parents())}
     cache: dict[Path, bool] = {}
     found: dict[int, psutil.Process] = {}
-    for process in psutil.process_iter(
-        ["name"]
-    ):
+    for process in psutil.process_iter(["name"]):
         if process.pid in keep or not has_our_name(process.info["name"]):
             continue
         with contextlib.suppress(psutil.Error):

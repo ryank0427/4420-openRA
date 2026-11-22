@@ -18,9 +18,7 @@ Print = Callable[[str], None]
 
 POOL_NAME = "battle"
 BASE_PORT = 8300
-MESSAGE_TIMEOUT = (
-    150.0
-)
+MESSAGE_TIMEOUT = 150.0
 COLUMNS = " step   tick  own  enemy  what happened"
 
 
@@ -120,7 +118,6 @@ def result_line(summary: EpisodeSummary, own_total: int) -> str:
 
 
 class _StepPrinter:
-
     def __init__(self, scenario: Scenario, client: GameClient, out: Print) -> None:
         self.scenario = scenario
         self.client = client

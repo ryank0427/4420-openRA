@@ -8,8 +8,29 @@ from types import MappingProxyType
 
 
 UNIT_TYPES: tuple[str, ...] = (
-    "e1", "e2", "e3", "e4", "e6", "e7", "dog", "medi", "spy", "shok", "1tnk", "2tnk",
-    "3tnk", "4tnk", "jeep", "apc", "arty", "v2rl", "ftrk", "ttnk", "ctnk", "harv", "mcv",
+    "e1",
+    "e2",
+    "e3",
+    "e4",
+    "e6",
+    "e7",
+    "dog",
+    "medi",
+    "spy",
+    "shok",
+    "1tnk",
+    "2tnk",
+    "3tnk",
+    "4tnk",
+    "jeep",
+    "apc",
+    "arty",
+    "v2rl",
+    "ftrk",
+    "ttnk",
+    "ctnk",
+    "harv",
+    "mcv",
 )
 
 # unit type: build cost

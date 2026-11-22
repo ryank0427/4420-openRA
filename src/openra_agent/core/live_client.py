@@ -52,7 +52,9 @@ class LiveGameClient:
         map_data = base64.b64encode(self.map_writer(scenario)).decode("ascii")
         env = self._connected()
         try:
-            start = env.reset(map_data=map_data, map_name=map_name, bot_type=self._bot_for(scenario)).observation
+            start = env.reset(
+                map_data=map_data, map_name=map_name, bot_type=self._bot_for(scenario)
+            ).observation
             first = _with_done_and_reward(env.step(OpenRAAction(commands=[])))
         except Exception as error:
             self._drop()
@@ -63,7 +65,9 @@ class LiveGameClient:
                 f"the server advanced {advanced} ticks in one step, expected {self.ticks_per_step}: "
                 f"start its container with TICKS_PER_STEP={self.ticks_per_step}"
             )
-        log.debug("reset %s as %s (bot %r), tick %d", scenario.name, map_name, self._bot_for(scenario), first.tick)
+        log.debug(
+            "reset %s as %s (bot %r), tick %d", scenario.name, map_name, self._bot_for(scenario), first.tick
+        )
         return self._convert(first)
 
     def step(self, commands: list[Command], ticks: int) -> Observation:
@@ -165,7 +169,7 @@ def _to_unit(unit: UnitInfoModel) -> Unit:
         type=unit.type,
         cell_x=unit.cell_x,
         cell_y=unit.cell_y,
-        hp=unit.hp_percent, # value 0-1
+        hp=unit.hp_percent,  # value 0-1
         attack_range=unit.attack_range / WDIST_PER_CELL,
         is_idle=unit.is_idle,
     )

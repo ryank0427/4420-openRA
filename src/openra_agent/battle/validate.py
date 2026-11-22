@@ -48,9 +48,7 @@ def problems(scenario: Scenario) -> list[str]:
         found.append(f"the map's size must be whole numbers, not {width!r}x{height!r}")
     elif width < SMALLEST_MAP or height < SMALLEST_MAP:
         sized = False
-        found.append(
-            f"the map is {width}x{height}; it must be at least {SMALLEST_MAP}x{SMALLEST_MAP}"
-        )
+        found.append(f"the map is {width}x{height}; it must be at least {SMALLEST_MAP}x{SMALLEST_MAP}")
     control = scenario.enemy_control
     if not isinstance(control, EnemyControl):
         found.append(f"enemy_control {control!r} must be one of: hunt, hold, bot:<type>")
@@ -72,15 +70,13 @@ def problems(scenario: Scenario) -> list[str]:
         for index, spec in enumerate(units):
             label = _label(side, index, spec)
             if spec.type not in UNIT_TYPES:
-                found.append(f"{label}: unknown unit type {spec.type!r}, see UNIT_TYPES in battle/units.py for valid options")
+                found.append(
+                    f"{label}: unknown unit type {spec.type!r}, see UNIT_TYPES in battle/units.py for valid options"
+                )
             if spec.facing is not None and not (_whole(spec.facing) and 0 <= spec.facing <= 1023):
-                found.append(
-                    f"{label}: facing {spec.facing!r} must be 0-1023 or None"
-                )
+                found.append(f"{label}: facing {spec.facing!r} must be 0-1023 or None")
             if not (_whole(spec.squad) and 0 <= spec.squad < MAX_SQUADS):
-                found.append(
-                    f"{label}: squad {spec.squad!r} must be 0-{MAX_SQUADS - 1}"
-                )
+                found.append(f"{label}: squad {spec.squad!r} must be 0-{MAX_SQUADS - 1}")
             if not (_whole(spec.x) and _whole(spec.y)):
                 found.append(f"{label}: its position must be whole numbers")
                 continue
@@ -154,9 +150,7 @@ def _terrain_problems(
 
 def _name_problems(name: object) -> list[str]:
     if not isinstance(name, str) or not NAME_PATTERN.fullmatch(name):
-        return [
-            f"{name!r} cannot be used for a file name"
-        ]
+        return [f"{name!r} cannot be used for a file name"]
     if name.lower() in WINDOWS_DEVICES:
         return [f"{name!r} cannot be used for a file name on windows"]
     return []

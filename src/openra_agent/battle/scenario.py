@@ -12,15 +12,16 @@ Cell = tuple[int, int]
 
 class EnemyControl(Enum):
     """the names of enemy control agents"""
+
     HUNT = "hunt"
-    HOLD = 'hold'
+    HOLD = "hold"
     BOT = "bot"  # one of the openRA bots
 
 
 # the names of each bot from openRA
 BOTS = ("beginner", "easy", "medium", "rush", "normal", "turtle", "naval")
 MAX_SQUADS = 6  # max number squads a user can have - may need to change
-MAX_SQUAD_SIZE = 5 # max number of units in 1 squad - may need to change
+MAX_SQUAD_SIZE = 5  # max number of units in 1 squad - may need to change
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,9 @@ class Scenario:
     height: int
     own: Iterable[UnitSpec] = ()
     enemy: Iterable[UnitSpec] = ()
-    enemy_control: EnemyControl = EnemyControl.HUNT  # used for small scale battles where openRA bots don't work
+    enemy_control: EnemyControl = (
+        EnemyControl.HUNT
+    )  # used for small scale battles where openRA bots don't work
     fog: bool = False
     trees: Iterable[TreeSpec] = ()
     water: Iterable[Cell] = ()  # all coordinates with water

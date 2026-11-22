@@ -85,9 +85,7 @@ def map_yaml(scenario: Scenario) -> str:
     actors += [(spec.type, OWN_PLAYER, spec.x, spec.y, _facing(spec, OWN_FACING)) for spec in own]
     enemy_owner = AI_SLOT if scenario.enemy_control is EnemyControl.BOT else ENEMY_PLAYER
     actors += [(spec.type, enemy_owner, spec.x, spec.y, _facing(spec, ENEMY_FACING)) for spec in enemy]
-    actors += [
-        (tree.type, "Neutral", tree.x, tree.y, None) for tree in scenario.trees
-    ]
+    actors += [(tree.type, "Neutral", tree.x, tree.y, None) for tree in scenario.trees]
     for index, (actor_type, owner, x, y, facing) in enumerate(actors):
         lines += [f"\tActor{index}: {actor_type}", f"\t\tOwner: {owner}", f"\t\tLocation: {x},{y}"]
         if facing is not None:

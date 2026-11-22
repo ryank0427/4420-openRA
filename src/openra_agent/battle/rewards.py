@@ -41,7 +41,6 @@ class RewardWeights:
 
 @dataclass(frozen=True)
 class RewardTerms:
-
     damage_dealt: float = 0.0
     damage_taken: float = 0.0
     kills: float = 0.0

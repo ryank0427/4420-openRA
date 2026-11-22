@@ -396,6 +396,7 @@ def run_tier(tier: str, config: Config) -> int:
         print(f"  problem: {problem}")
     return 0 if not problems else 1
 
+
 def five_v_five(name: str = "five_v_five") -> Scenario:
     """used for measuring throughput"""
     own = [UnitSpec(kind, 5 + i, 8) for i, kind in enumerate(FIVE_UNITS)]

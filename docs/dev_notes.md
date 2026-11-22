@@ -7,6 +7,8 @@
   - runs 1 battle and prints the result
 - uv run oa stop
   - terminate all running project processes
+- uv run ruff format
+  - auto formats written code
 
 ## Testing Commands
 #### Offline Tests

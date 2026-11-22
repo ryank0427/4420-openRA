@@ -25,14 +25,17 @@ from openra_agent.core.types import Observation, Unit
 log = logging.getLogger(__name__)
 
 ENEMY_SLOTS = 5  # number of enemies each squad tracks
-FORGET_AFTER = 25  # non-killed enemy removed from slots after this many steps without appearing in an observation
-                   # occurs when an enemy retreats into the fog 
+FORGET_AFTER = (
+    25  # non-killed enemy removed from slots after this many steps without appearing in an observation
+)
+# occurs when an enemy retreats into the fog
 
 NewUnitRule = Callable[["SquadTracker", Unit], None]
 
 
 class SquadFull(ValueError):
     """a squad has no free slot"""
+
 
 @dataclass(frozen=True)
 class _Enemy:
@@ -57,7 +60,6 @@ class SquadTracker:
         self._next_squad = 0
         self._step = 0
         self._last: Observation | None = None
-
 
     def squads(self) -> list[int]:
         return sorted(self._own)
@@ -103,7 +105,6 @@ class SquadTracker:
         """the squared distance from the squad's centre to (x, y), times its member count squared"""
         sx, sy, n = self.centre(squad)
         return (n * x - sx) ** 2 + (n * y - sy) ** 2
-
 
     def new_squad(self) -> int:
         if len(self._own) >= MAX_SQUADS:
@@ -169,7 +170,6 @@ class SquadTracker:
         self._reserve.extend(members)
         del self._own[squad]
         del self._enemy[squad]
-
 
     def update(self, state: Observation, place_new: NewUnitRule | None = None) -> list[int]:
         """

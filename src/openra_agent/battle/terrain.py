@@ -99,7 +99,6 @@ class TerrainOptions:
 
 @dataclass(frozen=True)
 class Terrain:
-
     trees: tuple[TreeSpec, ...] = ()
     water: tuple[Cell, ...] = ()
 
@@ -156,7 +155,6 @@ def generate_terrain(
 
 
 class _Builder:
-
     def __init__(self, width: int, height: int, keep_clear: Iterable[Cell], connect: Iterable[Cell]) -> None:
         self.width, self.height = width, height
         self.connect = list(dict.fromkeys(tuple(cell) for cell in connect))

@@ -90,15 +90,24 @@ def prepare_source(work_dir: Path, pins: Pins, patches: list[Path], engine_patch
 
 def build_command(source: Path, tag: str, pins: Pins, patches: list[Path], platform: str) -> list[str]:
     return [
-        "docker", "build",
-        "--platform", platform,
-        "--build-arg", f"OPENRA_REPO={pins.openra_repo}",
-        "--build-arg", f"OPENRA_COMMIT={pins.openra_commit}",
-        "--label", f"org.opencontainers.image.source={pins.openra_rl_repo}",
-        "--label", f"org.opencontainers.image.revision={pins.openra_rl_commit}",
-        "--label", f"openra-agent.openra-commit={pins.openra_commit}",
-        "--label", f"openra-agent.patches-sha256={patches_hash(patches)}",
-        "--tag", tag,
+        "docker",
+        "build",
+        "--platform",
+        platform,
+        "--build-arg",
+        f"OPENRA_REPO={pins.openra_repo}",
+        "--build-arg",
+        f"OPENRA_COMMIT={pins.openra_commit}",
+        "--label",
+        f"org.opencontainers.image.source={pins.openra_rl_repo}",
+        "--label",
+        f"org.opencontainers.image.revision={pins.openra_rl_commit}",
+        "--label",
+        f"openra-agent.openra-commit={pins.openra_commit}",
+        "--label",
+        f"openra-agent.patches-sha256={patches_hash(patches)}",
+        "--tag",
+        tag,
         str(source),
     ]
 

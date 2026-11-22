@@ -19,7 +19,6 @@ _RANGES = ("own_count", "enemy_count", "width", "height", "separation")
 
 @dataclass(frozen=True)
 class GeneratorOptions:
-
     own_count: Range = (3, 3)
     enemy_count: Range = (3, 3)
     width: Range = (32, 40)
@@ -30,12 +29,8 @@ class GeneratorOptions:
     roster: dict[str, float] = field(
         default_factory=lambda: {"e1": 4, "e3": 2, "e2": 1, "e4": 1, "1tnk": 1, "2tnk": 1, "jeep": 1}
     )  # unit type: probability to be chosen
-    balance: float | None = (
-        None  # max percent difference of enemy army cost compared to friendly army cost
-    )
-    enemy_control: EnemyControl | str = (
-        EnemyControl.HUNT
-    )
+    balance: float | None = None  # max percent difference of enemy army cost compared to friendly army cost
+    enemy_control: EnemyControl | str = EnemyControl.HUNT
     fog: bool = False
     mirror: bool = False  # the enemy's types are ours, in order (repeated if it has more units)
     terrain: TerrainOptions = field(default_factory=TerrainOptions)
@@ -46,9 +41,7 @@ class GeneratorOptions:
             if isinstance(value, list):
                 object.__setattr__(self, name, tuple(value))
         if isinstance(self.roster, dict):
-            object.__setattr__(
-                self, "roster", dict(self.roster)
-            )
+            object.__setattr__(self, "roster", dict(self.roster))
         found = _problems(self)
         if found:
             raise ValueError("bad generator options:\n- " + "\n- ".join(found))
