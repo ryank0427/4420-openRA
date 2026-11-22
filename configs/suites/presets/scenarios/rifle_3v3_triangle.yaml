@@ -1,0 +1,13 @@
+name: rifle_3v3_triangle
+width: 32
+height: 24
+enemy_control: hold
+fog: false
+own:
+- {type: e1, x: 12, y: 11, facing: 768}
+- {type: e1, x: 10, y: 9, facing: 768}
+- {type: e1, x: 10, y: 13, facing: 768}
+enemy:
+- {type: e1, x: 19, y: 11, facing: 256}
+- {type: e1, x: 21, y: 9, facing: 256}
+- {type: e1, x: 21, y: 13, facing: 256}

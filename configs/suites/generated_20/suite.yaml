@@ -1,0 +1,26 @@
+name: generated_20
+description: 'generate(seed) with default options, seeds 0-19: 3 v 3, enemy hunts, no fog or terrain'
+max_steps: 500
+ticks_per_step: 10
+fingerprint: b4197ec34807e42d
+scenarios:
+- gen_0
+- gen_1
+- gen_2
+- gen_3
+- gen_4
+- gen_5
+- gen_6
+- gen_7
+- gen_8
+- gen_9
+- gen_10
+- gen_11
+- gen_12
+- gen_13
+- gen_14
+- gen_15
+- gen_16
+- gen_17
+- gen_18
+- gen_19

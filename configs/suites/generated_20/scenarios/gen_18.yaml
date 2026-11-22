@@ -1,0 +1,13 @@
+name: gen_18
+width: 34
+height: 26
+enemy_control: hunt
+fog: false
+own:
+- {type: e4, x: 28, y: 19, facing: 158}
+- {type: e1, x: 26, y: 21, facing: 158}
+- {type: e1, x: 23, y: 19, facing: 158}
+enemy:
+- {type: e3, x: 5, y: 8, facing: 670}
+- {type: e3, x: 6, y: 8, facing: 670}
+- {type: e3, x: 7, y: 7, facing: 670}

@@ -1,0 +1,11 @@
+name: presets
+description: the five presets in configs/scenarios/
+max_steps: 500
+ticks_per_step: 10
+fingerprint: c3ee6c84200d17ef
+scenarios:
+- armor_vs_rockets
+- chokepoint
+- fog_search
+- outnumbered_3v4_hunt
+- rifle_3v3_triangle

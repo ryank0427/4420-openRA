@@ -1,0 +1,14 @@
+name: outnumbered_3v4_hunt
+width: 34
+height: 26
+enemy_control: hunt
+fog: false
+own:
+- {type: 1tnk, x: 9, y: 12, facing: 768}
+- {type: e1, x: 8, y: 10, facing: 768}
+- {type: e1, x: 8, y: 14, facing: 768}
+enemy:
+- {type: e1, x: 25, y: 9, facing: 256}
+- {type: e1, x: 25, y: 12, facing: 256}
+- {type: e3, x: 25, y: 15, facing: 256}
+- {type: e3, x: 27, y: 12, facing: 256}

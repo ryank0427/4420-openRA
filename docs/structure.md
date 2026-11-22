@@ -35,7 +35,11 @@ This is a navigational aid to track the utility/role of each file and directory 
 
 ### eval/: measures how well an agent can perform
 - compare.py(outline only): compares the performance of 2 different agents who completed a number of episodes under identical circumstances
-- suite.py(outline only): tools to allow the creation of a series of specific scenarios for comparing agents
+- suite.py: saves and loads a fixed set of scenarios for comparing agents on the same battles
+  - each suite is a folder in configs/suites/
+  - each suite folder has a suite.yaml with its settings and a folder of Scenarios in the suite
+  - stores a hashed fingerprint of settings to ensure compared results are from the same suite
+  - play_suite unimplemented
 
 ### render/: converts game state into format for VLA inputs
 - state_vector.py: converts Observation into a representative vector
@@ -52,7 +56,8 @@ This is a navigational aid to track the utility/role of each file and directory 
   - stop.py: allows the command "uv run oa stop" to stop all running project processes in the case of an error
 
 ### squads/: layer containing features specific to squad implementation
-- action.py(outline only): defines what a squad can do, includes action encoding/decoding and conversion SquadAction->Command
+- action.py(outline only): defines what a squad can do, and conversion SquadAction->Command
+  - action encoding/decoding unimplemented so far 
 - manager.py: SquadManager wraps one Agent to manage information flow in/out of each squad
   - uses a single policy to make decisions for each individual squad
   - squad agents still use placeholder CommandsAction until 4.3 adds SquadAction and SquadCodec

@@ -29,7 +29,7 @@ See dev_plan_step_info.md for what each feature depends on
    3. Squad action and codec - complete
    4. Objectives
 5. Agent evaluation
-   1. Suite load and save - in progress
+   1. Suite load and save - complete
    2. Suite mode for the runner
    3. Agent performance comparator
 6. Teacher agent (for squads)

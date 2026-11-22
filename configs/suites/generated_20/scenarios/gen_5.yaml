@@ -1,0 +1,13 @@
+name: gen_5
+width: 36
+height: 31
+enemy_control: hunt
+fog: false
+own:
+- {type: e1, x: 4, y: 15, facing: 828}
+- {type: e4, x: 6, y: 12, facing: 828}
+- {type: 2tnk, x: 6, y: 16, facing: 828}
+enemy:
+- {type: e4, x: 26, y: 10, facing: 316}
+- {type: e3, x: 23, y: 7, facing: 316}
+- {type: 2tnk, x: 24, y: 6, facing: 316}

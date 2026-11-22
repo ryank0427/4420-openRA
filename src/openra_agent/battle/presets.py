@@ -103,6 +103,14 @@ def save_preset(
     path = preset_path(path)
     if path.exists() and not overwrite:
         raise FileExistsError(f"{path} already exists; pass overwrite=True to replace it")
+    data = preset_data(scenario, description)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = yaml.safe_dump(data, sort_keys=False, default_flow_style=None, allow_unicode=True, width=100)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
+def preset_data(scenario: Scenario, description: str = "") -> dict:
     data: dict = {"name": scenario.name}
     if description:
         data["description"] = description
@@ -120,10 +128,7 @@ def save_preset(
         data["trees"] = [{"type": tree.type, "x": tree.x, "y": tree.y} for tree in scenario.trees]
     if scenario.water:
         data["water"] = [list(cell) for cell in scenario.water]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = yaml.safe_dump(data, sort_keys=False, default_flow_style=None, allow_unicode=True, width=100)
-    path.write_text(text, encoding="utf-8", newline="\n")
-    return path
+    return data
 
 
 def _units(side: str, value: object) -> tuple[list[UnitSpec], list[str]]:

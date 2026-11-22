@@ -1,0 +1,13 @@
+name: gen_13
+width: 36
+height: 28
+enemy_control: hunt
+fog: false
+own:
+- {type: e4, x: 23, y: 21, facing: 146}
+- {type: e4, x: 25, y: 20, facing: 146}
+- {type: 2tnk, x: 22, y: 16, facing: 146}
+enemy:
+- {type: e1, x: 10, y: 4, facing: 658}
+- {type: e1, x: 7, y: 7, facing: 658}
+- {type: e1, x: 5, y: 6, facing: 658}

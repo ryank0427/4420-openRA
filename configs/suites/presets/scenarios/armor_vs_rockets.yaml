@@ -1,0 +1,13 @@
+name: armor_vs_rockets
+width: 32
+height: 24
+enemy_control: hunt
+fog: false
+own:
+- {type: 2tnk, x: 7, y: 12, facing: 768}
+- {type: e1, x: 9, y: 10, facing: 768}
+- {type: e1, x: 9, y: 14, facing: 768}
+enemy:
+- {type: e3, x: 23, y: 8, facing: 256}
+- {type: e3, x: 24, y: 11, facing: 256}
+- {type: e3, x: 23, y: 14, facing: 256}
