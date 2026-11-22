@@ -4,9 +4,9 @@ agent -> layer action -> codec -> `Command`s -> `GameClient`.
 """
 
 from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
+from abc import ABC, abstractmethod
 
 from openra_agent.core.types import Command, Observation
 
@@ -19,8 +19,7 @@ class GameClient(Protocol):
 
     def reset(self, scenario: Scenario) -> Observation: ...
 
-    def step(self, commands: list[Command], ticks: int) -> Observation:
-        ...
+    def step(self, commands: list[Command], ticks: int) -> Observation: ...
 
     def close(self) -> None: ...
 
@@ -34,16 +33,26 @@ class LayerAction:
     """agent output standardized for all agents"""
 
 
-class Agent:
-    """make abc?"""
+class Agent(ABC):
+    """
+    abstract parent to all decision-making agents and to SquadManager
+    every Agent must implement act():
+        calling act() performs the Agent's decision-making logic
+    """
+
     def reset(self) -> None:
         """clear at episode start"""
+
+    def start_battle(self, scenario: Scenario) -> None:
+        """tells an agent the Scenario it is about to play"""
 
     def make_memory(self) -> Memory:
         return Memory()
 
+    @abstractmethod
     def act(self, state: Observation, memory: Memory) -> LayerAction:
-        raise NotImplementedError
+        """"""
+        pass
 
 
 class Codec(Protocol):
