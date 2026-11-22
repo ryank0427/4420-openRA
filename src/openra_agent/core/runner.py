@@ -42,8 +42,6 @@ def run_episode(
 ) -> EpisodeSummary:
     """episodes are currently 1 battle"""
     started = time.monotonic()
-    if hasattr(agent, "start_battle"):
-        agent.start_battle(scenario)
     agent.reset()
     agent.start_battle(scenario)
     memory = agent.make_memory()
