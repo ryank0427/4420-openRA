@@ -17,7 +17,7 @@ See dev_plan_step_info.md for what each feature depends on
 2. Servers - complete
    1. Run a headless game server - complete
    2. Run parallel server pools - complete
-3. Battles
+3. Battles - complete
    1. Scenario spec, unit costs and validator - complete
    2. Battle environment and rewards - complete
    3. Scenario load and save - complete
@@ -29,7 +29,7 @@ See dev_plan_step_info.md for what each feature depends on
    3. Squad action and codec - complete
    4. Objectives
 5. Agent evaluation
-   1. Suite load and save
+   1. Suite load and save - in progress
    2. Suite mode for the runner
    3. Agent performance comparator
 6. Teacher agent (for squads)
