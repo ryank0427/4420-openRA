@@ -4,6 +4,7 @@ agent -> layer action -> codec -> `Command`s -> `GameClient`.
 """
 
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 from abc import ABC, abstractmethod
@@ -40,18 +41,18 @@ class Agent(ABC):
         calling act() performs the Agent's decision-making logic
     """
 
+    def start_battle(self, scenario: Scenario) -> None:
+        """Give the agent the scenario before the battle starts"""
+
     def reset(self) -> None:
         """clear at episode start"""
-
-    def start_battle(self, scenario: Scenario) -> None:
-        """tells an agent the Scenario it is about to play"""
 
     def make_memory(self) -> Memory:
         return Memory()
 
     @abstractmethod
     def act(self, state: Observation, memory: Memory) -> LayerAction:
-        """"""
+        """runs decision-making logic for a step"""
         pass
 
 
