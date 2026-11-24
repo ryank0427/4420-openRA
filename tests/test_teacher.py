@@ -22,8 +22,9 @@ action = teacher.act(observation, memory)
 
 assert isinstance(action, CommandsAction)
 assert len(action.commands) == 1
-assert action.commands[0].verb == Verb.ATTACK
-assert action.commands[0].target_actor_id == 2
+assert action.commands[0].verb == Verb.ATTACK_MOVE
+assert action.commands[0].target_x == observation.enemy_units[0].cell_x
+assert action.commands[0].target_y == observation.enemy_units[0].cell_y
 
 # Test 2: Enemy no longer visible
 observation = Observation(

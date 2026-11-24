@@ -40,20 +40,21 @@ class Teacher(Agent):
             return CommandsAction()
         
         if state.enemy_units:
+            enemy = min(
+                state.enemy_units,
+                key=lambda e: e.hp,
+            )
+
             for unit in state.own_units:
-                enemy = min(
-                    state.enemy_units,
-                    key=lambda e: (
-                        (e.cell_x - unit.cell_x) ** 2
-                        + (e.cell_y - unit.cell_y) ** 2
-                    ),
-                )
+                if not unit.is_idle:
+                    continue
 
                 commands.append(
                     Command(
-                        verb=Verb.ATTACK,
+                        verb=Verb.ATTACK_MOVE,
                         actor_id=unit.actor_id,
-                        target_actor_id=enemy.actor_id
+                        target_x=enemy.cell_x,
+                        target_y=enemy.cell_y,
                     )
                 )
 
