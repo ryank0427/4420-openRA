@@ -1,17 +1,23 @@
 """The squad manager: one policy for every squad, each squad's view and memory, and one merged action per step."""
 
+import dataclasses
+
 import pytest
 from fake_game import FakeGame
 
 from openra_agent.agents.attack_nearest import AttackNearest
 from openra_agent.battle.env import BattleEnv, play_battle
 from openra_agent.battle.rewards import RewardWeights
-from openra_agent.battle.scenario import EnemyControl, Scenario, UnitSpec
+from openra_agent.battle.scenario import MAX_SQUAD_SIZE, EnemyControl, Scenario, TreeSpec, UnitSpec
+from openra_agent.battle.terrain import Terrain
 from openra_agent.core.interfaces import Agent, CommandsAction, CommandsCodec, LayerAction, Memory
 from openra_agent.core.runner import run_episode
 from openra_agent.core.types import Command, Observation, Unit, Verb
-from openra_agent.squads.manager import SquadManager, SquadMemory, squad_view
-from openra_agent.squads.tracker import SquadTracker
+from openra_agent.squads.action import LabelledAction, SquadAction, SquadVerb
+from openra_agent.squads.manager import SquadManager, SquadMemory, SquadStep, squad_view
+from openra_agent.squads.objectives import Objective, ObjectiveKind
+from openra_agent.squads.observation import RememberedEnemy, SquadObservation
+from openra_agent.squads.tracker import ENEMY_SLOTS, SquadTracker
 
 WEIGHTS = RewardWeights()
 
@@ -225,14 +231,124 @@ def test_with_no_squads_left_there_are_no_orders():
     assert memory.tracker.squads() == [] and manager.act(state, memory) == CommandsAction()
 
 
-def test_squad_agents_must_return_commands_for_now():
+def test_squad_agents_return_a_squad_action_a_labelled_action_or_commands():
     class Other(Agent):
         def act(self, state, memory):
             return LayerAction()
 
     manager, memory, state = started(Other(), [0])
-    with pytest.raises(TypeError, match="return CommandsAction for now, not LayerAction"):
+    with pytest.raises(
+        TypeError, match="return a SquadAction, a LabelledAction or a CommandsAction, not LayerAction"
+    ):
         manager.act(state, memory)
+
+
+# ---- squad actions (4.3) and each squad's reported step (C4)
+
+
+class Plays(Agent):
+    """returns the same action whatever it sees, recording each view"""
+
+    def __init__(self, action: LayerAction) -> None:
+        self.action = action
+        self.views: list[SquadObservation] = []
+
+    def act(self, state: Observation, memory: Memory) -> LayerAction:
+        assert isinstance(state, SquadObservation)
+        self.views.append(state)
+        return self.action
+
+
+def test_the_manager_plays_squad_actions_through_the_codec():
+    manager, memory, state = started(Plays(SquadAction(SquadVerb.STOP, unit=1)), [0, 0, 1, 1])
+    assert manager.act(state, memory) == CommandsAction((Command(Verb.STOP, 2), Command(Verb.STOP, 4)))
+    assert manager.dropped == []
+
+
+def test_an_attack_on_a_remembered_enemy_is_played_as_an_attack_move_to_its_last_cell():
+    manager, memory, _ = started(Plays(SquadAction(SquadVerb.ATTACK, target=0)), [0])
+    memory.update(observe([unit(1, 3, 1)], [unit(20, 12, 4)]))
+    state = observe([unit(1, 3, 1)])  # the enemy left sight
+    memory.update(state)
+    assert manager.act(state, memory).commands == (Command(Verb.ATTACK_MOVE, 1, target_x=12, target_y=4),)
+
+
+def test_a_bad_squad_action_is_a_clear_error():
+    manager, memory, state = started(Plays(SquadAction(SquadVerb.STOP, unit=7)), [0])
+    with pytest.raises(ValueError, match="unit 7 must be ALL_UNITS"):
+        manager.act(state, memory)
+
+
+def test_each_squads_step_is_reported_with_its_view_action_label_and_commands():
+    steps: list[SquadStep] = []
+    clean, noisy = SquadAction(SquadVerb.STOP), SquadAction(SquadVerb.MOVE, x=0.0, y=0.0)
+    agent = Plays(LabelledAction(noisy, clean))
+    manager, memory, state = started(agent, [0, 1])
+    manager.on_squad_action = steps.append
+    action = manager.act(state, memory)
+    assert [step.squad for step in steps] == [0, 1]
+    assert all(
+        step.action == noisy and step.label == clean for step in steps
+    )  # noise is played, not its label
+    assert [step.view for step in steps] == agent.views
+    assert sum((step.commands for step in steps), ()) == action.commands
+    assert steps[0].commands == (Command(Verb.MOVE, 1, target_x=1, target_y=1),)
+
+
+def test_a_plain_actions_label_is_itself_and_a_no_op_is_reported_too():
+    steps: list[SquadStep] = []
+    no_op = SquadAction()
+    manager = SquadManager(Plays(no_op), on_squad_action=steps.append)
+    run_episode(FakeGame(), two_squads(), manager, CommandsCodec(), max_steps=3)
+    assert len(steps) == 2 * 3 and all(
+        s.action is no_op and s.label is no_op and s.commands == () for s in steps
+    )
+
+
+def test_commands_reported_for_a_commands_action_are_only_the_kept_ones():
+    steps: list[SquadStep] = []
+    manager, memory, state = started(Orders(Command(Verb.STOP, 1), Command(Verb.STOP, 2)), [0, 1])
+    manager.on_squad_action = steps.append
+    manager.act(state, memory)
+    assert [step.commands for step in steps] == [(Command(Verb.STOP, 1),), (Command(Verb.STOP, 2),)]
+
+
+# ---- objectives (C5)
+
+
+def test_each_squads_view_has_its_scenario_objective_and_terrain():
+    attack, scout = Objective(ObjectiveKind.ATTACK, 30, 5), Objective(ObjectiveKind.SCOUT)
+    battle = dataclasses.replace(
+        scenario([0, 1]), objectives=[attack, scout], trees=[TreeSpec("t08", 20, 20)]
+    )
+    manager = SquadManager(Recording())
+    manager.start_battle(battle)
+    memory = manager.make_memory()
+    memory.update(observe([unit(1, 3, 1), unit(2, 3, 2)]))
+    assert memory.views[0].objective == attack and memory.views[1].objective == scout
+    assert memory.views[0].terrain == Terrain((TreeSpec("t08", 20, 20),), ())
+
+
+def test_a_squad_with_no_objective_given_attacks_with_no_position():
+    _, memory, _ = started(Recording(), [0, 1])
+    assert {view.objective for view in memory.views.values()} == {Objective(ObjectiveKind.ATTACK)}
+
+
+def test_a_captain_can_change_a_squads_objective_and_a_new_squad_gets_the_default():
+    _, memory, state = started(Recording(), [0, 0, 0])
+    hold = Objective(ObjectiveKind.DEFEND, 10, 10)
+    memory.set_objective(0, hold)
+    memory.update(state)
+    assert memory.views[0].objective == hold
+    new = memory.tracker.split(0, [3])
+    memory.update(state)
+    assert (
+        memory.views[new].objective == Objective(ObjectiveKind.ATTACK) and memory.views[0].objective == hold
+    )
+    with pytest.raises(ValueError, match="there is no squad 9"):
+        memory.set_objective(9, hold)
+    with pytest.raises(TypeError, match="must be an Objective"):
+        memory.set_objective(0, "attack")
 
 
 def test_the_manager_needs_its_own_memory():
@@ -259,6 +375,57 @@ def test_a_slotted_enemy_out_of_sight_is_left_out_of_the_view():
     tracker.update(state)
     assert tracker.enemy_slots(0)[:2] == (20, 21)
     assert [u.actor_id for u in squad_view(tracker, state, 0).enemy_units] == [21]
+
+
+def test_view_slots_line_up_with_the_trackers_slots_after_a_death():
+    tracker = SquadTracker(scenario([0, 0, 0]))
+    tracker.update(observe([unit(1, 3, 1), unit(2, 3, 2), unit(3, 3, 3)]))
+    state = observe([unit(2, 3, 2), unit(3, 3, 3)])  # slot 0's unit died
+    tracker.update(state)
+    view = squad_view(tracker, state, 0)
+    assert [u.actor_id if u else None for u in view.own_slots] == [None, 2, 3, None, None]
+    assert [u.actor_id for u in view.own_units] == [2, 3]
+    assert (
+        len(view.own_slots) == MAX_SQUAD_SIZE and len(view.enemy_slots) == len(view.remembered) == ENEMY_SLOTS
+    )
+
+
+def test_an_enemy_out_of_sight_moves_from_its_slot_to_remembered_until_forgotten_or_seen():
+    tracker = SquadTracker(scenario([0]), forget_after=3)
+    first = unit(20, 9, 5)
+    tracker.update(observe([unit(1)], [first, unit(21, 10, 5)]))
+    view = squad_view(tracker, observe([unit(1)], [first, unit(21, 10, 5)]), 0)
+    assert [u.actor_id if u else None for u in view.enemy_slots][:2] == [20, 21] and set(view.remembered) == {
+        None
+    }
+    for steps_ago in (1, 2):
+        state = observe([unit(1)], [unit(21, 10, 5)])
+        tracker.update(state)
+        view = squad_view(tracker, state, 0)
+        assert view.enemy_slots[0] is None and view.remembered[0] == RememberedEnemy(first, steps_ago)
+        assert view.enemy_slots[1] is not None and view.remembered[1] is None  # never both
+    state = observe([unit(1)], [unit(21, 10, 5)])
+    tracker.update(state)
+    assert squad_view(tracker, state, 0).remembered[0] is None  # forgotten after 3 steps unseen
+    back = observe([unit(1)], [unit(20, 11, 5), unit(21, 10, 5)])
+    tracker.update(back)
+    assert squad_view(tracker, back, 0).remembered == (None,) * ENEMY_SLOTS
+
+
+def test_a_known_dead_enemy_is_not_remembered():
+    tracker = SquadTracker(scenario([0]))
+    tracker.update(observe([unit(1)], [unit(20, 9, 5), unit(21, 10, 5, "1tnk")]))
+    state = Observation(11, 40, 30, (unit(1),), (unit(20, 9, 5),), kills_cost=700, deaths_cost=0)
+    tracker.update(state)
+    view = squad_view(tracker, state, 0)
+    assert view.remembered == (None,) * ENEMY_SLOTS and [u.actor_id for u in view.enemy_units] == [20]
+
+
+def test_the_view_keeps_the_games_fields():
+    _, memory, _ = started(Recording(), [0])
+    view = memory.views[0]
+    assert isinstance(view, SquadObservation) and view.squad == 0
+    assert (view.tick, view.map_width, view.map_height, view.kills_cost) == (10, 40, 30, 0)
 
 
 def test_squads_views_hold_only_their_own_units():

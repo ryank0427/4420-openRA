@@ -4,10 +4,8 @@ This is a navigational aid to track the utility/role of each file and directory 
 ### agents/: decides what action should be taken by a squad in game based on the current observation and its memory
 - attack_nearest.py: always attacks nearest enemy or moves towards them if they are out of attacking range
 - random.py: chooses a random action, if choosing to move, moves towards a random position on the map
-- teacher.py(outline only): a more complex heuristic agent that makes decisions resembling an intelligent player
-  - this agent will need to win at least >50% of the time for this component to be a success
-  - the data recorded from this agent's play will be used as the first step of training the VLA agent
-
+- teacher.py: a heuristic squad agent whose recorded battles will be the first data the VLA agent trains on
+  - new heuristic win rate only tested on a small number of battles
 ### battle/: prepares a fight, loads it to the server, and evaluates how it's going/how it went
 - env.py: plays one battle step by step on a game client, scores each step, and summarizes the battle
   - play_battle calls agent.reset, then agent.start_battle, then agent.make_memory, like run_episode
@@ -58,10 +56,9 @@ This is a navigational aid to track the utility/role of each file and directory 
   - stop.py: allows the command "uv run oa stop" to stop all running project processes in the case of an error
 
 ### squads/: layer containing features specific to squad implementation
-- action.py(outline only): defines what a squad can do, and conversion SquadAction->Command
-  - action encoding/decoding unimplemented so far 
+- action.py: defines what a squad can do turns it into Commands
 - manager.py: SquadManager wraps one Agent to manage information flow in/out of each squad
   - uses a single policy to make decisions for each individual squad
-  - squad agents still use placeholder CommandsAction until 4.3 adds SquadAction and SquadCodec
-- objectives.py(outline only): defines objectives given from captain agent to a given squad
+- objectives.py: defines objectives given from captain agent to a given squad
+- observation.py: defines the portion of the battle's Observation relative to a given squad
 - tracker.py: SquadTracker tracks which squad each of our units is in, and which enemies each squad tracks

@@ -11,6 +11,7 @@ from openra_agent.core.types import StepSettings
 from openra_agent.eval import mixes
 from openra_agent.eval.mixes import COMBINATIONS, EVAL_SEEDS, TRAINING_SEEDS, VAL_SEEDS, mix
 from openra_agent.eval.suite import Suite, load_suite, suite_problems
+from openra_agent.squads.objectives import ObjectiveKind
 
 
 def make_suites() -> tuple[Suite, ...]:
@@ -28,7 +29,8 @@ def make_suites() -> tuple[Suite, ...]:
             settings.ticks_per_step,
             description=(
                 f"the evaluation mix, seeds from {EVAL_SEEDS}: 25 each of fog or clear x enemy hunts or holds, "
-                "2-5 units a side within 30% of each other's cost, light terrain in every 4th"
+                "2-5 units a side within 30% of each other's cost, light terrain in every 4th, and squad 0 "
+                "attacking a cell within 3 cells of the enemy's centre"
             ),
         ),
         Suite(
@@ -37,8 +39,8 @@ def make_suites() -> tuple[Suite, ...]:
             settings.max_steps,
             settings.ticks_per_step,
             description=(
-                f"the evaluation mix, seeds from {VAL_SEEDS}: 5 each of fog or clear x enemy hunts or holds; "
-                "only for choosing checkpoints, never for reporting results"
+                f"the evaluation mix, seeds from {VAL_SEEDS}: 5 each of fog or clear x enemy hunts or holds, with "
+                "eval_v1's objective hint; only for choosing checkpoints, never for reporting results"
             ),
         ),
     )
@@ -63,6 +65,13 @@ def test_every_battle_is_valid_one_squad_and_balanced():
         assert {spec.squad for spec in (*battle.own, *battle.enemy)} == {0}
         own, enemy = army_cost(s.type for s in battle.own), army_cost(s.type for s in battle.enemy)
         assert abs(enemy - own) <= 0.3 * own
+
+
+def test_every_battle_has_one_attack_objective_near_the_enemy():
+    for battle in mix(5, VAL_SEEDS):
+        (objective,) = battle.objectives
+        assert objective.kind is ObjectiveKind.ATTACK
+        assert min((objective.x - u.x) ** 2 + (objective.y - u.y) ** 2 for u in battle.enemy) <= (3 + 3) ** 2
 
 
 def test_the_mix_is_the_same_every_time_and_names_its_battles_by_seed():

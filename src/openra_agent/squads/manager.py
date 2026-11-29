@@ -6,17 +6,35 @@ combines each squad's chosen action for a given step into a single game wide com
 
 import dataclasses
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from openra_agent.battle.scenario import Scenario
+from openra_agent.battle.terrain import Terrain
 from openra_agent.core.interfaces import Agent, CommandsAction, LayerAction, Memory
 from openra_agent.core.types import Command, Observation
+from openra_agent.squads.action import LabelledAction, SquadAction, SquadCodec
+from openra_agent.squads.objectives import DEFAULT_OBJECTIVE, Objective
+from openra_agent.squads.observation import RememberedEnemy, SquadObservation
 from openra_agent.squads.tracker import FORGET_AFTER, NewUnitRule, SquadTracker, join_nearest_squad
 
 log = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class SquadStep:
+    squad: int
+    view: SquadObservation
+    action: LayerAction
+    label: LayerAction
+    commands: tuple[Command, ...]
+
+
+OnSquadAction = Callable[[SquadStep], None]
+
+
 class SquadMemory(Memory):
-    """the tracker, each squad's memory, and each squad's view of the last observation"""
+    """the tracker, each squad's memory, objective and view of the last observation"""
 
     def __init__(
         self,
@@ -29,7 +47,18 @@ class SquadMemory(Memory):
         self.new_unit_rule = new_unit_rule
         self.tracker = SquadTracker(scenario, forget_after)
         self.memories: dict[int, Memory] = {}
-        self.views: dict[int, Observation] = {}
+        self.views: dict[int, SquadObservation] = {}
+        self.terrain = Terrain(tuple(scenario.trees), tuple(scenario.water)) if scenario else Terrain()
+        self.objectives: dict[int, Objective] = (
+            {squad: scenario.objective_for(squad) for squad in scenario.squads()} if scenario else {}
+        )
+
+    def set_objective(self, squad: int, objective: Objective) -> None:
+        if squad not in self.tracker.squads():
+            raise ValueError(f"there is no squad {squad}; the squads are {self.tracker.squads()}")
+        if not isinstance(objective, Objective):
+            raise TypeError(f"objective must be an Objective, not {objective!r}")
+        self.objectives[squad] = objective
 
     def update(self, observation: Observation) -> None:
         self.tracker.update(observation, self.new_unit_rule)
@@ -37,7 +66,19 @@ class SquadMemory(Memory):
         for squad in list(self.memories):
             if squad not in squads:
                 del self.memories[squad]
-        self.views = {squad: squad_view(self.tracker, observation, squad) for squad in squads}
+        for squad in list(self.objectives):
+            if squad not in squads:
+                del self.objectives[squad]
+        self.views = {
+            squad: squad_view(
+                self.tracker,
+                observation,
+                squad,
+                self.objectives.setdefault(squad, DEFAULT_OBJECTIVE),
+                self.terrain,
+            )
+            for squad in squads
+        }
         for squad in squads:
             if squad not in self.memories:
                 self.memories[squad] = self.agent.make_memory()
@@ -50,10 +91,13 @@ class SquadManager(Agent):
         agent: Agent,
         new_unit_rule: NewUnitRule = join_nearest_squad,
         forget_after: int = FORGET_AFTER,
+        on_squad_action: OnSquadAction | None = None,
     ) -> None:
         self.agent = agent  # the one policy every squad uses
         self.new_unit_rule = new_unit_rule
         self.forget_after = forget_after
+        self.on_squad_action = on_squad_action
+        self.codec = SquadCodec()
         self.dropped: list[tuple[int, Command]] = []  # (squad, command) dropped this battle
         self._scenario: Scenario | None = None
 
@@ -78,14 +122,23 @@ class SquadManager(Agent):
         commands: list[Command] = []
         for squad in sorted(memory.views):
             view = memory.views[squad]
-            action = self.agent.act(view, memory.memories[squad])
-            commands += self._squad_commands(squad, view, action)
+            chosen = self.agent.act(view, memory.memories[squad])
+            action, label = (
+                (chosen.action, chosen.label) if isinstance(chosen, LabelledAction) else (chosen, chosen)
+            )
+            kept = self._squad_commands(squad, view, action)
+            if self.on_squad_action is not None:
+                self.on_squad_action(SquadStep(squad, view, action, label, tuple(kept)))
+            commands += kept
         return CommandsAction(tuple(commands))
 
-    def _squad_commands(self, squad: int, view: Observation, action: LayerAction) -> list[Command]:
-        """one squad's action as commands for its own units only; 4.3's SquadAction will be converted here"""
+    def _squad_commands(self, squad: int, view: SquadObservation, action: LayerAction) -> list[Command]:
+        if isinstance(action, SquadAction):
+            return self.codec.to_commands(action, view)
         if not isinstance(action, CommandsAction):
-            raise TypeError(f"squad agents return CommandsAction for now, not {type(action).__name__}")
+            raise TypeError(
+                f"squad agents return a SquadAction, a LabelledAction or a CommandsAction, not {type(action).__name__}"
+            )
         members = {unit.actor_id for unit in view.own_units}
         kept = []
         for command in action.commands:
@@ -102,21 +155,42 @@ class SquadManager(Agent):
         return kept
 
 
-def squad_view(tracker: SquadTracker, state: Observation, squad: int) -> Observation:
+def squad_view(
+    tracker: SquadTracker,
+    state: Observation,
+    squad: int,
+    objective: Objective = DEFAULT_OBJECTIVE,
+    terrain: Terrain | None = None,
+) -> SquadObservation:
     """
-    creates an Observation for a given squad that includes only the information relevant to that squad
-    pulls the relevant information from the Observation of the entire game state
+    the portion of the game's Observation relative to the squad
     """
     own = {unit.actor_id: unit for unit in state.own_units}
     visible = {unit.actor_id: unit for unit in state.enemy_units}
+    own_slots = tuple(own.get(a) for a in tracker.own_slots(squad))  # dict.get(None) is None: a free slot
     slots = tracker.enemy_slots(squad)
-    slotted = [visible[a] for a in slots if a in visible]
+    enemy_slots = tuple(visible.get(a) for a in slots)
+    remembered = tuple(_remembered(tracker, a) if a is not None and a not in visible else None for a in slots)
     rest = sorted(
         (u for a, u in visible.items() if a not in slots),
         key=lambda u: (tracker.distance2(squad, u.cell_x, u.cell_y), u.actor_id),
     )
-    return dataclasses.replace(
-        state,
-        own_units=tuple(own[a] for a in tracker.members(squad)),
-        enemy_units=(*slotted, *rest),
+    game = {f.name: getattr(state, f.name) for f in dataclasses.fields(Observation)}
+    return SquadObservation(
+        **{
+            **game,
+            "own_units": tuple(unit for unit in own_slots if unit is not None),
+            "enemy_units": (*(unit for unit in enemy_slots if unit is not None), *rest),
+        },
+        squad=squad,
+        own_slots=own_slots,
+        enemy_slots=enemy_slots,
+        remembered=remembered,
+        objective=objective,
+        terrain=terrain if terrain is not None else Terrain(),
     )
+
+
+def _remembered(tracker: SquadTracker, actor_id: int) -> RememberedEnemy | None:
+    unit, steps = tracker.last_seen(actor_id), tracker.steps_unseen(actor_id)
+    return RememberedEnemy(unit, steps) if unit is not None and steps is not None else None

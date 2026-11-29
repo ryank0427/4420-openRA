@@ -34,3 +34,5 @@ water:
 - [24, 2]
 - [24, 1]
 - [26, 1]
+objectives:
+- {kind: attack, x: 9, y: 21}

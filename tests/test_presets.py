@@ -14,6 +14,7 @@ from openra_agent.battle.presets import (
 )
 from openra_agent.battle.scenario import EnemyControl, Scenario, TreeSpec, UnitSpec
 from openra_agent.battle.validate import ScenarioError, problems
+from openra_agent.squads.objectives import Objective, ObjectiveKind
 
 HAND_WRITTEN = Scenario(
     "hand_written",
@@ -35,7 +36,7 @@ EVERYTHING = Scenario(
     trees=[TreeSpec("t01", 12, 4), TreeSpec("t08", 20, 10)],
     water=[(16, 1), (16, 2), (16, 3)],
     bot="normal",
-    objective="Hold the bridge.",
+    objectives=[Objective(ObjectiveKind.ATTACK, 28, 18), Objective(ObjectiveKind.DEFEND)],
 )
 VALID = """\
 width: 20
@@ -88,9 +89,10 @@ def test_a_saved_preset_reads_like_a_hand_written_one(tmp_path):
 
 def test_optional_fields_are_written_only_when_set(tmp_path):
     plain = save_preset(HAND_WRITTEN, tmp_path / "plain.yaml").read_text(encoding="utf-8")
-    assert not any(key in plain for key in ("description:", "objective:", "trees:", "water:", "squad:"))
+    assert not any(key in plain for key in ("description:", "objectives:", "trees:", "water:", "squad:"))
     full = save_preset(EVERYTHING, tmp_path / "full.yaml").read_text(encoding="utf-8")
-    assert "objective: Hold the bridge.\n" in full and "enemy_control: bot:normal\n" in full
+    assert "objectives:\n- {kind: attack, x: 28, y: 18}\n- {kind: defend}\n" in full
+    assert "enemy_control: bot:normal\n" in full
     assert "trees:\n- {type: t01, x: 12, y: 4}\n" in full and "water:\n- [16, 1]\n" in full
     assert "- {type: e3, x: 4, y: 6, squad: 1}\n" in full
 
@@ -277,3 +279,31 @@ def test_a_bot_and_a_bad_control_read_from_their_text(tmp_path):
     assert (scenario.enemy_control, scenario.bot) == (EnemyControl.BOT, "rush")
     with pytest.raises(PresetError, match="enemy_control 'bot:nobody' must be one of"):
         load_preset(write(tmp_path, VALID + "enemy_control: bot:nobody\n", "bad.yaml"))
+
+
+def test_objectives_read_from_the_file_and_bad_ones_are_listed(tmp_path):
+    good = VALID + "objectives:\n  - {kind: scout, x: 10, y: 6}\n"
+    assert load_preset(write(tmp_path, good)).objectives == (Objective(ObjectiveKind.SCOUT, 10, 6),)
+    bad = (
+        VALID
+        + "objectives:\n  - {kind: charge}\n  - {kind: attack, x: 3}\n  - {x: 1, y: 1, z: 0}\n  - attack\n"
+    )
+    with pytest.raises(PresetError) as error:
+        load_preset(write(tmp_path, bad, "bad.yaml"))
+    assert error.value.problems == [
+        "objectives[0]: kind 'charge' must be one of: attack, defend, scout, regroup, retreat",
+        "objectives[1]: give both x and y, or neither for an objective with no position",
+        "objectives[2]: unknown key 'z'",
+        "objectives[2]: missing key 'kind'",
+        "objectives[3] must be an objective such as {kind: attack, x: 30, y: 20}, not 'attack'",
+    ]
+    with pytest.raises(PresetError, match="objectives must be a list of objectives"):
+        load_preset(write(tmp_path, VALID + "objectives: attack\n", "flat.yaml"))
+
+
+def test_an_objective_off_the_playable_area_is_refused_on_load(tmp_path):
+    text = VALID + "objectives:\n  - {kind: attack, x: 19, y: 5}\n"
+    with pytest.raises(
+        PresetError, match=r"objectives\[0\] at \(19,5\) is outside the playable area, x 1-18"
+    ):
+        load_preset(write(tmp_path, text))

@@ -24,3 +24,5 @@ trees:
 - {type: t02, x: 13, y: 17}
 - {type: t06, x: 36, y: 8}
 - {type: t10, x: 9, y: 27}
+objectives:
+- {kind: attack, x: 27, y: 13}

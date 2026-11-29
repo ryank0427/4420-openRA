@@ -10,6 +10,7 @@ from fractions import Fraction
 from openra_agent.battle.scenario import MAX_SQUAD_SIZE, Cell, EnemyControl, Scenario, UnitSpec, parse_control
 from openra_agent.battle.terrain import TerrainOptions, generate_terrain
 from openra_agent.battle.units import COSTS, army_cost
+from openra_agent.squads.objectives import Objective, ObjectiveKind
 
 Range = tuple[int, int]  # (min, max) inclusive
 BALANCE_TRIES = 10_000  # enemy armies drawn before balancing gives up
@@ -34,6 +35,7 @@ class GeneratorOptions:
     fog: bool = False
     mirror: bool = False  # the enemy's types are ours, in order (repeated if it has more units)
     terrain: TerrainOptions = field(default_factory=TerrainOptions)
+    objective_hint: int | None = None
 
     def __post_init__(self) -> None:
         for name in _RANGES:
@@ -76,7 +78,12 @@ def generate(seed: int, options: GeneratorOptions | None = None) -> Scenario:
         )
     except ValueError as error:
         raise ValueError(f"{name}: {error}") from error
-    return Scenario(name, width, height, own, enemy, control, options.fog, terrain.trees, terrain.water, bot)
+    objectives = (
+        () if options.objective_hint is None else (_objective(rng, enemy_centre, width, height, options),)
+    )
+    return Scenario(
+        name, width, height, own, enemy, control, options.fog, terrain.trees, terrain.water, bot, objectives
+    )
 
 
 def balanced(own_cost: int, enemy_cost: int, balance: float) -> bool:
@@ -186,6 +193,17 @@ def _centers(rng: random.Random, width: int, height: int, options: GeneratorOpti
     return (x, y), (x + dx, y + dy)
 
 
+def _objective(
+    rng: random.Random, centre: Cell, width: int, height: int, options: GeneratorOptions
+) -> Objective:
+    # objective location helps begin battles quicker when starting in fog
+    assert options.objective_hint is not None
+    dx, dy = rng.choice(disc(options.objective_hint))
+    x = min(max(centre[0] + dx, 1), width - 2)
+    y = min(max(centre[1] + dy, 1), height - 2)
+    return Objective(ObjectiveKind.ATTACK, x, y)
+
+
 def _place(rng: random.Random, types: list[str], centre: Cell, facing: int, spread: int) -> list[UnitSpec]:
     cells = rng.sample(disc(spread), len(types))
     return [
@@ -281,6 +299,9 @@ def _other_problems(options: GeneratorOptions) -> list[str]:
     for name in ("fog", "mirror"):
         if not isinstance(getattr(options, name), bool):
             problems.append(f"{name}: {getattr(options, name)!r} must be true or false")
+    hint = options.objective_hint
+    if hint is not None and not (_whole(hint) and hint >= 0):
+        problems.append(f"objective_hint: {hint!r} must be None or a whole number of cells, at least 0")
     if not isinstance(options.terrain, TerrainOptions):
         problems.append(f"terrain: {options.terrain!r} must be a TerrainOptions")
     return problems

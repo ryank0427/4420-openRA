@@ -10,15 +10,18 @@ import yaml
 from openra_agent.battle.scenario import Scenario, TreeSpec, UnitSpec, control_text, parse_control
 from openra_agent.battle.validate import NAME_PATTERN, problems, validate
 from openra_agent.core.config import CONFIG_DIR
+from openra_agent.squads.objectives import Objective, ObjectiveKind
 
 PRESETS_DIR = CONFIG_DIR / "scenarios"
 SUFFIXES = (".yaml", ".yml")
 REQUIRED_KEYS = ("width", "height", "own", "enemy")
-OPTIONAL_KEYS = ("name", "description", "objective", "enemy_control", "fog", "trees", "water")
+OPTIONAL_KEYS = ("name", "description", "objectives", "enemy_control", "fog", "trees", "water")
 UNIT_KEYS = ("type", "x", "y", "facing", "squad")  # facing and squad are optional
 TREE_KEYS = ("type", "x", "y")
+OBJECTIVE_KEYS = ("kind", "x", "y")  # x and y are optional, together
 UNIT_EXAMPLE = "{type: e1, x: 3, y: 5}"
 TREE_EXAMPLE = "{type: t01, x: 10, y: 8}"
+OBJECTIVE_EXAMPLE = "{kind: attack, x: 30, y: 20}"
 
 
 class PresetError(ValueError):
@@ -66,7 +69,8 @@ def load_preset(name_or_path: str | Path) -> Scenario:
         found += side_problems
     trees, tree_problems = _trees(data.get("trees", []))
     water, water_problems = _water(data.get("water", []))
-    found += tree_problems + water_problems
+    objectives, objective_problems = _objectives(data.get("objectives", []))
+    found += tree_problems + water_problems + objective_problems
     if found:
         raise PresetError(path, found)
 
@@ -86,7 +90,7 @@ def load_preset(name_or_path: str | Path) -> Scenario:
         trees=trees,
         water=water,
         bot=bot,
-        objective=data.get("objective", ""),
+        objectives=objectives,
     )
     found = problems(scenario)
     if found:
@@ -114,8 +118,6 @@ def preset_data(scenario: Scenario, description: str = "") -> dict:
     data: dict = {"name": scenario.name}
     if description:
         data["description"] = description
-    if scenario.objective:
-        data["objective"] = scenario.objective
     data |= {
         "width": scenario.width,
         "height": scenario.height,
@@ -128,6 +130,8 @@ def preset_data(scenario: Scenario, description: str = "") -> dict:
         data["trees"] = [{"type": tree.type, "x": tree.x, "y": tree.y} for tree in scenario.trees]
     if scenario.water:
         data["water"] = [list(cell) for cell in scenario.water]
+    if scenario.objectives:
+        data["objectives"] = [_objective_data(objective) for objective in scenario.objectives]
     return data
 
 
@@ -177,6 +181,35 @@ def _water(value: object) -> tuple[list[tuple], list[str]]:
         else:
             found.append(f"water[{index}] must be a cell such as [17, 4], not {cell!r}")
     return cells, found
+
+
+def _objectives(value: object) -> tuple[list[Objective], list[str]]:
+    if not isinstance(value, list):
+        return [], [f"objectives must be a list of objectives, one per squad, such as {OBJECTIVE_EXAMPLE}"]
+    objectives, found = [], []
+    kinds = {kind.value: kind for kind in ObjectiveKind}
+    for index, objective in enumerate(value):
+        where = f"objectives[{index}]"
+        if not isinstance(objective, dict):
+            found.append(f"{where} must be an objective such as {OBJECTIVE_EXAMPLE}, not {objective!r}")
+            continue
+        found += [f"{where}: unknown key {key!r}" for key in objective if key not in OBJECTIVE_KEYS]
+        if "kind" not in objective:
+            found.append(f"{where}: missing key 'kind'")
+        elif objective["kind"] not in kinds:
+            found.append(f"{where}: kind {objective['kind']!r} must be one of: {', '.join(kinds)}")
+        elif ("x" in objective) != ("y" in objective):
+            found.append(f"{where}: give both x and y, or neither for an objective with no position")
+        else:
+            objectives.append(Objective(kinds[objective["kind"]], objective.get("x"), objective.get("y")))
+    return objectives, found
+
+
+def _objective_data(objective: Objective) -> dict:
+    data: dict = {"kind": objective.kind.value}
+    if objective.x is not None or objective.y is not None:
+        data |= {"x": objective.x, "y": objective.y}
+    return data
 
 
 def _unit_data(spec: UnitSpec) -> dict:

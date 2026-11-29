@@ -15,3 +15,5 @@ enemy:
 - {type: e4, x: 8, y: 10, facing: 723}
 - {type: 1tnk, x: 7, y: 12, facing: 723}
 - {type: e4, x: 8, y: 13, facing: 723}
+objectives:
+- {kind: attack, x: 6, y: 14}

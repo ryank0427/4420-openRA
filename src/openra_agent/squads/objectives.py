@@ -1,5 +1,4 @@
 """
-not built yet
 instruction sent from Captain agent to squad agent
 """
 
@@ -18,8 +17,15 @@ class ObjectiveKind(Enum):
 @dataclass(frozen=True)
 class Objective:
     kind: ObjectiveKind
-    x: int
-    y: int
+    x: int | None = None
+    y: int | None = None
+
+    @property
+    def has_position(self) -> bool:
+        return self.x is not None and self.y is not None
+
+
+DEFAULT_OBJECTIVE = Objective(ObjectiveKind.ATTACK)
 
 
 def instruction_text(objective: Objective) -> str:

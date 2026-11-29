@@ -15,3 +15,5 @@ enemy:
 - {type: e3, x: 26, y: 11, facing: 314}
 - {type: jeep, x: 23, y: 9, facing: 314}
 - {type: e4, x: 25, y: 10, facing: 314}
+objectives:
+- {kind: attack, x: 26, y: 12}

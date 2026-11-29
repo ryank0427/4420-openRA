@@ -10,3 +10,5 @@ enemy:
 - {type: e1, x: 34, y: 17, facing: 140}
 - {type: e3, x: 33, y: 21, facing: 140}
 - {type: e3, x: 32, y: 17, facing: 140}
+objectives:
+- {kind: attack, x: 34, y: 17}

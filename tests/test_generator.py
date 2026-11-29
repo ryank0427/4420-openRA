@@ -1,5 +1,6 @@
 """Step 3.5: random battles from a seed, following GeneratorOptions."""
 
+import dataclasses
 import math
 from collections import Counter, deque
 
@@ -19,6 +20,7 @@ from openra_agent.battle.scenario import MAX_SQUAD_SIZE, EnemyControl, Scenario,
 from openra_agent.battle.terrain import TerrainOptions, blocked_cells, footprint
 from openra_agent.battle.units import army_cost
 from openra_agent.battle.validate import problems
+from openra_agent.squads.objectives import ObjectiveKind
 
 SEEDS = range(300)
 SMALL = GeneratorOptions(
@@ -390,3 +392,39 @@ def test_too_much_terrain_names_the_battle():
     options = GeneratorOptions(terrain=TerrainOptions(lakes=(20, 20), lake_size=(40, 40)))
     with pytest.raises(ValueError, match=r"^gen_3: no room for lake \d+ of 20"):
         generate(3, options)
+
+
+# ---- objectives (C5)
+
+
+def test_no_objective_hint_gives_no_objectives():
+    assert all(b.objectives == () for b in battles(seeds=range(20)))
+
+
+@pytest.mark.parametrize("hint", [0, 3])
+def test_the_objective_is_squad_0s_attack_within_hint_cells_of_the_enemys_centre(hint):
+    options = GeneratorOptions(spread=2, objective_hint=hint)
+    exact = battles(dataclasses.replace(options, objective_hint=0), range(100))
+    moved = 0
+    for battle, at_centre in zip(battles(options, range(100)), exact, strict=True):
+        (objective,) = battle.objectives
+        assert objective.kind is ObjectiveKind.ATTACK and problems(battle) == []
+        centres = possible_centres(battle.enemy, 2)
+        assert any((objective.x - x) ** 2 + (objective.y - y) ** 2 <= hint * hint for x, y in centres)
+        moved += objective != at_centre.objectives[0]
+    assert (moved > 50) == (hint > 0)  # a hint moves it off the centre in most battles
+
+
+def test_the_objective_draws_after_everything_else():
+    for seed in range(20):
+        plain = generate(seed, TERRAIN)
+        hinted = generate(seed, dataclasses.replace(TERRAIN, objective_hint=3))
+        assert dataclasses.replace(hinted, objectives=()) == plain
+
+
+@pytest.mark.parametrize("hint", [-1, 1.5, True])
+def test_a_bad_objective_hint_is_refused(hint):
+    with pytest.raises(
+        ValueError, match="objective_hint: .* must be None or a whole number of cells, at least 0"
+    ):
+        GeneratorOptions(objective_hint=hint)

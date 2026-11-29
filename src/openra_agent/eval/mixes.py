@@ -16,6 +16,7 @@ TRAINING_SEEDS = 1_000_000
 COMBINATIONS = tuple((fog, control) for fog in (False, True) for control in ("hunt", "hold"))
 TERRAIN_EVERY = 4  # every xth battle of a combination has terrain
 LIGHT_TERRAIN = TerrainOptions(lakes=(0, 1), forests=(1, 2), trees=(2, 6))
+OBJECTIVE_HINT = 3  # squad 0 attacks a cell within 3 cells of the enemy's starting centre
 
 
 def options(fog: bool, control: str, terrain: bool) -> GeneratorOptions:
@@ -26,6 +27,7 @@ def options(fog: bool, control: str, terrain: bool) -> GeneratorOptions:
         enemy_control=control,
         fog=fog,
         terrain=LIGHT_TERRAIN if terrain else TerrainOptions(),
+        objective_hint=OBJECTIVE_HINT,
     )
 
 

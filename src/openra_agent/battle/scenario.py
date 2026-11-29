@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 
+from openra_agent.squads.objectives import DEFAULT_OBJECTIVE, Objective
 
 Cell = tuple[int, int]
 
@@ -56,13 +57,27 @@ class Scenario:
     trees: Iterable[TreeSpec] = ()
     water: Iterable[Cell] = ()  # all coordinates with water
     bot: str | None = None  # enemy control bot
-    objective: str = ""  # objective given from captain agent
+    objectives: Iterable[Objective] = () # objectives given from captain agent
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "own", tuple(self.own))
         object.__setattr__(self, "enemy", tuple(self.enemy))
         object.__setattr__(self, "trees", tuple(self.trees))
         object.__setattr__(self, "water", tuple(tuple(cell) for cell in self.water))
+        object.__setattr__(self, "objectives", tuple(self.objectives))
+
+    def squads(self) -> list[int]:
+        return sorted({spec.squad for spec in self.own})
+
+    def objective_for(self, squad: int) -> Objective:
+        objectives = tuple(self.objectives)
+        if not objectives:
+            return DEFAULT_OBJECTIVE
+        if not 0 <= squad < len(objectives):
+            raise ValueError(
+                f"scenario {self.name!r} has objectives for squads 0-{len(objectives) - 1}, not {squad}"
+            )
+        return objectives[squad]
 
 
 def control_text(control: EnemyControl, bot: str | None = None) -> str:

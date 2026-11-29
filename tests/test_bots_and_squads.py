@@ -15,6 +15,7 @@ from openra_agent.battle.scenario import (
     parse_control,
 )
 from openra_agent.battle.validate import problems
+from openra_agent.squads.objectives import Objective, ObjectiveKind
 
 OWN = [UnitSpec("e1", 3, 5), UnitSpec("1tnk", 4, 6)]
 ENEMY = [UnitSpec("e3", 15, 5), UnitSpec("e1", 16, 6)]
@@ -82,12 +83,60 @@ def test_a_bot_battle_runs_no_hunt_script():
             {"bot": "normal"},
             "bot 'normal' is set, but the enemy is controlled by hunt, must choose one or the other",
         ),
-        ({"objective": 7}, "the objective must be text, not 7"),
     ],
-    ids=["no bot", "unknown bot", "bot without bot control", "objective"],
+    ids=["no bot", "unknown bot", "bot without bot control"],
 )
-def test_control_and_objective_rules(fields, expected):
+def test_control_rules(fields, expected):
     assert problems(battle(**fields)) == [expected]
+
+
+ATTACK = ObjectiveKind.ATTACK
+
+
+@pytest.mark.parametrize(
+    ("objectives", "expected"),
+    [
+        ((), []),
+        ((Objective(ATTACK),), []),
+        ((Objective(ObjectiveKind.RETREAT, 1, 1),), []),
+        ((Objective(ATTACK), Objective(ATTACK)), ["there are 2 objectives for 1 squads"]),
+        (("attack",), ["objectives[0] 'attack' must be an Objective"]),
+        ((Objective("charge"),), ["objectives[0]: kind 'charge' must be one of: attack, defend, scout"]),
+        ((Objective(ATTACK, 3, None),), ["objectives[0]: its position must be two whole numbers"]),
+        ((Objective(ATTACK, 2.5, 3),), ["objectives[0]: its position must be two whole numbers"]),
+        (
+            (Objective(ATTACK, 0, 5),),
+            ["objectives[0] at (0,5) is outside the playable area, x 1-18 and y 1-10"],
+        ),
+        ((Objective(ATTACK, 18, 11),), ["objectives[0] at (18,11) is outside the playable area"]),
+    ],
+    ids=[
+        "none",
+        "no position",
+        "any kind",
+        "too many",
+        "not one",
+        "bad kind",
+        "half a position",
+        "not whole",
+        "on the border",
+        "below the map",
+    ],
+)
+def test_objective_rules(objectives, expected):
+    found = problems(battle(objectives=objectives))
+    assert len(found) == len(expected) and all(f.startswith(e) for f, e in zip(found, expected, strict=True))
+
+
+def test_two_squads_need_two_objectives_and_each_squad_reads_its_own():
+    two = [UnitSpec("e1", 3, 5), UnitSpec("1tnk", 4, 6, squad=1)]
+    defend = Objective(ObjectiveKind.DEFEND, 4, 4)
+    assert problems(battle(own=two, objectives=[Objective(ATTACK)])) == [
+        "there are 1 objectives for 2 squads: give one per squad, in squad order, or none"
+    ]
+    scenario = battle(own=two, objectives=[Objective(ATTACK), defend])
+    assert problems(scenario) == [] and scenario.objective_for(1) == defend
+    assert battle(own=two).objective_for(1) == Objective(ATTACK)  # none given: every squad attacks
 
 
 def test_squads_rules():

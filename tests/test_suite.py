@@ -24,6 +24,7 @@ from openra_agent.eval.suite import (
     suite_problems,
     validate_suite,
 )
+from openra_agent.squads.objectives import Objective, ObjectiveKind
 
 SMALL = Suite(
     "small",
@@ -211,8 +212,8 @@ def test_the_fingerprint_is_the_same_on_every_machine():
     assert {name: load_suite(name).fingerprint for name in SHIPPED} == {
         "presets": "c3ee6c84200d17ef",
         "generated_20": "b4197ec34807e42d",
-        "eval_v1": "3c762ff2e73dfc4c",
-        "val_v1": "5090488785dcd436",
+        "eval_v1": "ecf057b17554e38d",
+        "val_v1": "f8c92cc9a0a011f2",
     }
 
 
@@ -228,7 +229,11 @@ def test_every_battle_and_setting_counts_towards_the_fingerprint():
         dataclasses.replace(SMALL, scenarios=[moved, SMALL.scenarios[1]]),
         dataclasses.replace(SMALL, scenarios=[dataclasses.replace(first, fog=True), SMALL.scenarios[1]]),
         dataclasses.replace(
-            SMALL, scenarios=[dataclasses.replace(first, objective="Hold."), SMALL.scenarios[1]]
+            SMALL,
+            scenarios=[
+                dataclasses.replace(first, objectives=[Objective(ObjectiveKind.ATTACK, 5, 5)]),
+                SMALL.scenarios[1],
+            ],
         ),
     ]
     fingerprints = {suite.fingerprint for suite in changes}

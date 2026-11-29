@@ -96,6 +96,11 @@ class SquadTracker:
         enemy = self._enemies.get(actor_id)
         return enemy.unit if enemy is not None else None
 
+    def steps_unseen(self, actor_id: int) -> int | None:
+        """steps since the enemy was last in sight: 0 while in sight, None when forgotten or killed"""
+        enemy = self._enemies.get(actor_id)
+        return self._step - enemy.last_seen if enemy is not None else None
+
     def centre(self, squad: int) -> tuple[int, int, int]:
         """the squad's centre as (sum of x, sum of y, members), so comparisons stay in whole numbers"""
         units = [self._units[actor_id] for actor_id in self.members(squad) if actor_id in self._units]
@@ -213,7 +218,7 @@ class SquadTracker:
         visible = {unit.actor_id: unit for unit in state.enemy_units}
         for actor_id, unit in visible.items():
             self._enemies[actor_id] = _Enemy(unit, self._step)
-        dead = self._known_dead(before, state, visible)
+        dead = known_dead(before, state)
         gone = {
             actor_id
             for actor_id, enemy in self._enemies.items()
@@ -238,20 +243,6 @@ class SquadTracker:
         unseen = [(self._enemies[a].last_seen, a, index) for index, a in enumerate(slots) if a not in visible]
         return min(unseen)[2] if unseen else None
 
-    def _known_dead(
-        self, before: Observation | None, state: Observation, visible: dict[int, Unit]
-    ) -> set[int]:
-        if before is None or before.kills_cost is None or state.kills_cost is None:
-            return set()
-        killed = state.kills_cost - before.kills_cost
-        vanished = [u for u in before.enemy_units if u.actor_id not in visible]
-        if killed <= 0 or not vanished:
-            return set()
-        if sum(unit_cost(u.type) for u in vanished) == killed:
-            return {u.actor_id for u in vanished}
-        matches = [u for u in vanished if unit_cost(u.type) == killed]
-        return {matches[0].actor_id} if len(matches) == 1 else set()
-
     def _slots(self, squad: int) -> list[int | None]:
         if squad not in self._own:
             raise ValueError(f"there is no squad {squad}; the squads are {self.squads()}")
@@ -271,6 +262,20 @@ class SquadTracker:
         if squad in self._own and all(actor_id is None for actor_id in self._own[squad]):
             del self._own[squad]
             del self._enemy[squad]
+
+
+def known_dead(before: Observation | None, state: Observation) -> set[int]:
+    if before is None or before.kills_cost is None or state.kills_cost is None:
+        return set()
+    killed = state.kills_cost - before.kills_cost
+    visible = {unit.actor_id for unit in state.enemy_units}
+    vanished = [u for u in before.enemy_units if u.actor_id not in visible]
+    if killed <= 0 or not vanished:
+        return set()
+    if sum(unit_cost(u.type) for u in vanished) == killed:
+        return {u.actor_id for u in vanished}
+    matches = [u for u in vanished if unit_cost(u.type) == killed]
+    return {matches[0].actor_id} if len(matches) == 1 else set()
 
 
 def join_nearest_squad(tracker: SquadTracker, unit: Unit) -> None:

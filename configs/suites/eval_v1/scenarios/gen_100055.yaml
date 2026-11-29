@@ -10,3 +10,5 @@ own:
 enemy:
 - {type: e1, x: 16, y: 26, facing: 91}
 - {type: jeep, x: 14, y: 24, facing: 91}
+objectives:
+- {kind: attack, x: 17, y: 27}

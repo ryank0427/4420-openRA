@@ -1,9 +1,9 @@
 name: val_v1
-description: 'the evaluation mix, seeds from 200000: 5 each of fog or clear x enemy hunts or holds; only
-  for choosing checkpoints, never for reporting results'
+description: 'the evaluation mix, seeds from 200000: 5 each of fog or clear x enemy hunts or holds, with
+  eval_v1''s objective hint; only for choosing checkpoints, never for reporting results'
 max_steps: 500
 ticks_per_step: 10
-fingerprint: 5090488785dcd436
+fingerprint: f8c92cc9a0a011f2
 scenarios:
 - gen_200000
 - gen_200001

@@ -11,3 +11,5 @@ enemy:
 - {type: e3, x: 25, y: 5, facing: 358}
 - {type: e1, x: 26, y: 5, facing: 358}
 - {type: e4, x: 24, y: 5, facing: 358}
+objectives:
+- {kind: attack, x: 29, y: 7}

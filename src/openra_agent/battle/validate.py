@@ -18,6 +18,7 @@ from openra_agent.battle.scenario import (
 )
 from openra_agent.battle.terrain import TREE_FOOTPRINTS, blocked_cells, footprint
 from openra_agent.battle.units import UNIT_TYPES
+from openra_agent.squads.objectives import Objective, ObjectiveKind
 
 NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # file names that cause errors for windows
@@ -58,8 +59,7 @@ def problems(scenario: Scenario) -> list[str]:
         found.append(
             f"bot {scenario.bot!r} is set, but the enemy is controlled by {control.value}, must choose one or the other"
         )
-    if not isinstance(scenario.objective, str):
-        found.append(f"the objective must be text, not {scenario.objective!r}")
+    found += _objective_problems(scenario, (width, height) if sized else None)
     if not isinstance(scenario.fog, bool):
         found.append(f"fog must be true or false, not {scenario.fog!r}")
 
@@ -145,6 +145,37 @@ def _terrain_problems(
         if cell in blocked:
             what = "is water" if blocked[cell] == "water" else f"is blocked by {blocked[cell]}"
             found += [f"{label} stands on a cell that {what}" for label in labels]
+    return found
+
+
+def _objective_problems(scenario: Scenario, size: tuple[int, int] | None) -> list[str]:
+    objectives = tuple(scenario.objectives)
+    if not objectives:
+        return []
+    found = []
+    squads = {spec.squad for spec in scenario.own if _whole(spec.squad)}
+    if len(objectives) != len(squads):
+        found.append(
+            f"there are {len(objectives)} objectives for {len(squads)} squads: give one per squad, in squad order, "
+            "or none"
+        )
+    for index, objective in enumerate(objectives):
+        label = f"objectives[{index}]"
+        if not isinstance(objective, Objective):
+            found.append(f"{label} {objective!r} must be an Objective")
+            continue
+        if not isinstance(objective.kind, ObjectiveKind):
+            kinds = ", ".join(kind.value for kind in ObjectiveKind)
+            found.append(f"{label}: kind {objective.kind!r} must be one of: {kinds}")
+        x, y = objective.x, objective.y
+        if x is None and y is None:
+            continue
+        if not (_whole(x) and _whole(y)):
+            found.append(f"{label}: its position must be two whole numbers, or neither x nor y for none")
+        elif size is not None and not (1 <= x <= size[0] - 2 and 1 <= y <= size[1] - 2):
+            found.append(
+                f"{label} at ({x},{y}) is outside the playable area, x 1-{size[0] - 2} and y 1-{size[1] - 2}"
+            )
     return found
 
 
