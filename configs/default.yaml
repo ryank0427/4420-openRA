@@ -32,6 +32,15 @@ battle:
     draw: 0.0
     lose: -10.0
 
+vla:
+  device: cuda
+  precision: fp32
+  batch_size: 4
+  num_workers: 0
+  openvla:
+    quantization: none
+    attention: sdpa
+
 smoke:              # values are in configs/smoke.yaml, which `oa smoke` always loads
   pool_name: null
   base_port: null

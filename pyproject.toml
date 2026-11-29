@@ -16,10 +16,15 @@ dependencies = [
 [project.optional-dependencies]
 # PyTorch builds; pick exactly one: `--extra cpu` (laptops, CI) or `--extra cuda` (desktop).
 cpu = [
-    "torch>=2.15.0",
+    "torch>=2.14.0,<2.15",
+    "torchvision>=0.29.0,<0.30",
 ]
 cuda = [
-    "torch>=2.15.0",
+    "torch>=2.14.0,<2.15",
+    "torchvision>=0.29.0,<0.30",
+]
+vla = [
+    "lerobot[dataset,smolvla,training]>=0.7.0,<0.8",
 ]
 
 [project.scripts]
@@ -42,6 +47,10 @@ python-preference = "only-managed"
 [tool.uv.sources]
 # macOS takes PyPI's standard build (Apple GPU support) for either extra.
 torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cuda", extra = "cuda", marker = "sys_platform != 'darwin'" },
+]
+torchvision = [
     { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
     { index = "pytorch-cuda", extra = "cuda", marker = "sys_platform != 'darwin'" },
 ]

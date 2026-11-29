@@ -7,3 +7,10 @@ server:
     containers: 4
     sessions: 4
     memory: 3g
+
+vla:
+  precision: bf16
+  batch_size: 4  # SmolVLA: ~2gb, OpenVLA: ~11gb
+  num_workers: 2
+  openvla:
+    quantization: 4bit

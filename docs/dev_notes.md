@@ -19,6 +19,19 @@
 - uv run --locked pytest tests/live --live -q
 - uv run oa server down
 
+## SmolVLA ( through LeRobot)
+- uv sync --locked --extra cuda --extra vla
+  - only currently set up for windows pc
+
+## OpenVLA
+- uv sync --directory cluster/openvla --locked
+  - has its own env to avoid dependency version conflicts with SmolVLA
+  - only currently set up for windows pc
+- uv run --directory cluster/openvla --locked python -c "from huggingface_hub import snapshot_download; snapshot_download('openvla/openvla-7b')"
+  - downloads the model
+- uv run --directory cluster/openvla --locked python <script>
+  - run files within OpenVLA env
+
 ## Potential Issues
 - Engine Patch 0005: slows performance waiting on locked map file
 - 2v2 battles not supported, adding a patch for this feature could be done
