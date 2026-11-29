@@ -1,0 +1,28 @@
+name: gen_300023
+width: 32
+height: 27
+enemy_control: hunt
+fog: false
+own:
+- {type: e1, x: 8, y: 18, facing: 879}
+- {type: e4, x: 8, y: 21, facing: 879}
+enemy:
+- {type: e1, x: 26, y: 7, facing: 367}
+- {type: e3, x: 24, y: 9, facing: 367}
+trees:
+- {type: t05, x: 24, y: 24}
+- {type: t06, x: 19, y: 24}
+- {type: tc04, x: 23, y: 23}
+- {type: t08, x: 3, y: 6}
+- {type: t08, x: 9, y: 1}
+- {type: t01, x: 2, y: 10}
+- {type: tc04, x: 12, y: 8}
+water:
+- [20, 21]
+- [20, 20]
+- [21, 21]
+- [21, 22]
+- [19, 21]
+- [21, 20]
+objectives:
+- {kind: attack, x: 25, y: 8}

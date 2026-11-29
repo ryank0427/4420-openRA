@@ -10,6 +10,21 @@
 - uv run ruff format
   - auto formats written code
 
+## Evaluation Commands
+- uv run oa server up
+  - starts the pool both commands below play on
+- uv run oa eval --agent teacher --suite eval_v1
+  - plays every battle of a suite with an agent (2 repeats by default) and saves the results to data/runs/
+  - --repeats N: times each battle is played
+  - --label NAME: the agent's name in the results, for telling versions apart
+  - --pool NAME: which running pool to play on (default: main)
+  - --url URL: play on one server instead of a pool; repeat it for more workers
+  - --seed N: the agent's seed; battle seeds come from the suite
+- uv run oa compare data/runs/<baseline run> data/runs/<candidate run>
+  - compares 2 agents' results on the same suite
+  - takes run folders from oa eval, or their results.jsonl files
+  - refuses results from different suites or settings
+
 ## Testing Commands
 #### Offline Tests
 - uv run --locked pytest -q

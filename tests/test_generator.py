@@ -108,7 +108,7 @@ def test_the_options_are_followed(options):
             assert options.margin <= u.y <= b.height - 1 - options.margin, (b, u)
         own_centres = possible_centres(b.own, options.spread)
         enemy_centres = possible_centres(b.enemy, options.spread)
-        assert own_centres and enemy_centres, b  # each side is within `spread` of one centre
+        assert own_centres and enemy_centres, b  # each side is within `spread` of one center
         low, high = options.separation
         assert any(
             low * low <= (ox - ex) ** 2 + (oy - ey) ** 2 <= high * high
@@ -412,7 +412,7 @@ def test_the_objective_is_squad_0s_attack_within_hint_cells_of_the_enemys_centre
         centres = possible_centres(battle.enemy, 2)
         assert any((objective.x - x) ** 2 + (objective.y - y) ** 2 <= hint * hint for x, y in centres)
         moved += objective != at_centre.objectives[0]
-    assert (moved > 50) == (hint > 0)  # a hint moves it off the centre in most battles
+    assert (moved > 50) == (hint > 0)  # a hint moves it off the center in most battles
 
 
 def test_the_objective_draws_after_everything_else():

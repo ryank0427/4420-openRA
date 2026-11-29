@@ -7,7 +7,20 @@ import pytest
 from fake_game import FakeGame
 
 from openra_agent.agents import make_agent
-from openra_agent.agents.teacher import HURT, Teacher, TeacherMemory, random_action
+from openra_agent.agents.teacher import (
+    ARRIVED,
+    CHECKED,
+    HURT,
+    LINGER,
+    PULL_BACK,
+    REGROUP,
+    STALLED,
+    WAYPOINTS,
+    Teacher,
+    TeacherMemory,
+    TeacherSettings,
+    random_action,
+)
 from openra_agent.battle.env import BattleEnv, play_battle
 from openra_agent.battle.presets import load_preset, preset_names
 from openra_agent.battle.rewards import RewardWeights
@@ -51,11 +64,14 @@ def view(own=(), seen=(), remembered=(), objective=DEFAULT_OBJECTIVE, kills=0) -
     )
 
 
+RULES = TeacherSettings(hurt=0.35, linger=0, regroup=0)  # each rule on its own: pulling back on, no lingering
+
+
 class Squad:
     """a teacher and its memory, stepped one view at a time as the manager would"""
 
-    def __init__(self, noise: float = 0.0) -> None:
-        self.teacher = Teacher(noise=noise)
+    def __init__(self, noise: float = 0.0, settings: TeacherSettings = RULES) -> None:
+        self.teacher = Teacher(noise=noise, settings=settings)
         self.memory = self.teacher.make_memory()
 
     def step(self, state: SquadObservation):
@@ -120,7 +136,7 @@ def test_a_badly_hurt_unit_under_fire_moves_away_from_the_nearest_enemy_once():
     team = Squad()
     enemy = [unit(20, 14, 10)]
     team.step(view(squad((10, 10), (10, 12)), enemy))
-    hurt = [unit(1, 10, 10, hp=HURT - 0.05), unit(2, 10, 12)]
+    hurt = [unit(1, 10, 10, hp=RULES.hurt - 0.05), unit(2, 10, 12)]
     action = team.step(view(hurt, enemy))
     assert action.verb is SquadVerb.MOVE and action.unit == 0
     x, y = cell_of(action)
@@ -137,7 +153,7 @@ def test_a_unit_that_isnt_losing_health_or_isnt_badly_hurt_stays():
     grazed = Squad()
     grazed.step(view([unit(1, 10, 10, hp=0.9)], enemy))
     assert (
-        grazed.step(view([unit(1, 10, 10, hp=HURT + 0.05)], enemy)).verb is not SquadVerb.MOVE
+        grazed.step(view([unit(1, 10, 10, hp=RULES.hurt + 0.05)], enemy)).verb is not SquadVerb.MOVE
     )  # hit, not badly
 
 
@@ -318,7 +334,7 @@ def test_whole_battles_play_through_the_squad_manager_with_nothing_dropped_or_in
 
 
 def test_on_the_fake_game_fog_search_is_no_longer_a_draw():
-    """B12: the old teacher waited at the map's centre; a plumbing check, not a measure of real play"""
+    """B12: the old teacher waited at the map's center; a plumbing check, not a measure of real play"""
     summary = play_battle(
         BattleEnv(FakeGame(), 500, RewardWeights()),
         load_preset("fog_search"),
@@ -326,3 +342,99 @@ def test_on_the_fake_game_fog_search_is_no_longer_a_draw():
         CommandsCodec(),
     )
     assert summary.outcome != "draw"
+
+
+# ---- settings (6.3)
+
+
+def test_the_default_settings_are_the_teachers_constants():
+    expected = (HURT, PULL_BACK, ARRIVED, CHECKED, STALLED, WAYPOINTS, "value", "attack", LINGER, REGROUP)
+    assert TeacherSettings() == TeacherSettings(*expected)
+    assert (HURT, LINGER, REGROUP) == (0.0, 3, 4)  # as tuned on tune_v1 (6.3)
+
+
+def test_by_default_a_hurt_unit_isnt_pulled_back():
+    team = Squad(settings=TeacherSettings())
+    enemy = [unit(20, 14, 10)]
+    team.step(view(squad((10, 10)), enemy))
+    assert team.step(view([unit(1, 10, 10, hp=0.1, idle=True)], enemy)).verb is SquadVerb.ATTACK
+    assert Teacher().make_memory().settings == TeacherSettings()
+
+
+def test_settings_reach_the_teachers_decisions():
+    team = Squad()
+    team.teacher = Teacher(settings=TeacherSettings(hurt=0.5))
+    team.memory = team.teacher.make_memory()
+    enemy = [unit(20, 14, 10)]
+    team.step(view(squad((10, 10)), enemy))
+    assert team.step(view([unit(1, 10, 10, hp=0.45)], enemy)).verb is SquadVerb.MOVE  # 0.45 is hurt at 0.5
+
+
+@pytest.mark.parametrize(("focus", "target"), [("value", 1), ("hp", 0), ("nearest", 2)])
+def test_the_focus_rule_picks_the_target(focus, target):
+    tank, rifle, near = unit(20, 13, 10, 0.3, unit_type="1tnk"), unit(21, 14, 10, 0.5), unit(22, 11, 10, 0.9)
+    team = Squad()
+    team.teacher = Teacher(settings=TeacherSettings(focus=focus))
+    team.memory = team.teacher.make_memory()
+    assert team.step(view(squad((10, 10)), [tank, rifle, near])).target == target
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        ({"hurt": 1.5}, "hurt 1.5 must be a share of health"),
+        ({"pull_back": -1}, "pull_back -1 must be a whole number"),
+        ({"stalled": 2.5}, "stalled 2.5 must be a whole number"),
+        ({"waypoints": ()}, r"waypoints \(\) must be fractions"),
+        ({"focus": "random"}, "focus 'random' must be one of: value, hp, nearest"),
+    ],
+)
+def test_bad_settings_are_refused(changes, problem):
+    with pytest.raises(ValueError, match=problem):
+        TeacherSettings(**changes)
+
+
+def test_engaging_by_attack_move_heads_for_the_focus_and_resends_only_for_a_new_one():
+    team = Squad()
+    team.teacher = Teacher(settings=TeacherSettings(engage="attack_move"))
+    team.memory = team.teacher.make_memory()
+    first = team.step(view(squad((10, 10)), [unit(20, 13, 10)]))
+    assert first.verb is SquadVerb.ATTACK_MOVE and first.unit == ALL_UNITS and cell_of(first) == (13, 10)
+    assert (
+        team.step(view(squad((10, 10)), [unit(20, 12, 11)])) == NO_OP
+    )  # the same focus, moved: no new order
+    second = team.step(view(squad((10, 10)), [None, unit(21, 14, 9)]))
+    assert cell_of(second) == (14, 9)
+
+
+def lingering(steps: int) -> Squad:
+    team = Squad()
+    team.teacher = Teacher(settings=TeacherSettings(linger=steps))
+    team.memory = team.teacher.make_memory()
+    return team
+
+
+def test_with_linger_the_orders_stand_while_the_focus_is_briefly_out_of_sight():
+    team = lingering(2)
+    team.step(view(squad((10, 10)), [unit(20, 14, 10)]))
+    assert team.step(view(squad((11, 10)))) == NO_OP
+    assert team.step(view(squad((12, 10)))) == NO_OP
+    assert team.step(view(squad((12, 10)))).verb is SquadVerb.ATTACK_MOVE  # 3 steps unseen: chase it
+
+
+def test_lingering_stops_once_every_unit_is_idle():
+    team = lingering(5)
+    team.step(view(squad((10, 10)), [unit(20, 14, 10)]))
+    assert team.step(view(squad((12, 10), idle=True))).verb is SquadVerb.ATTACK_MOVE
+
+
+def test_with_regroup_a_spread_squad_gathers_at_a_fixed_point_before_searching_on():
+    team = Squad()
+    team.teacher = Teacher(settings=TeacherSettings(regroup=4))
+    team.memory = team.teacher.make_memory()
+    objective = Objective(ObjectiveKind.ATTACK, 30, 20)
+    assert cell_of(team.step(view(squad((10, 10), (11, 10)), objective=objective))) == (30, 20)  # together
+    spread = team.step(view(squad((20, 15), (10, 10)), objective=objective))
+    assert spread.verb is SquadVerb.ATTACK_MOVE and cell_of(spread) == (15, 12)  # 5 cells from the center
+    assert team.step(view(squad((18, 14), (12, 11)), objective=objective)) == NO_OP  # the same point
+    assert cell_of(team.step(view(squad((16, 13), (14, 12)), objective=objective))) == (30, 20)  # gathered

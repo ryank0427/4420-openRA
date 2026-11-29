@@ -33,7 +33,7 @@ SMALL = Suite(
     ticks_per_step=10,
     description="Two small battles.",
 )
-SHIPPED = ["eval_v1", "generated_20", "presets", "val_v1"]  # eval_v1 and val_v1 are tested in test_mixes.py
+SHIPPED = ["eval_v1", "generated_20", "presets", "tune_v1", "val_v1"]  # the mixes are tested in test_mixes.py
 
 # how the suites in configs/suites/ were made; save each with save_suite(suite, overwrite=True) to rebuild them
 SHIPPED_MAX_STEPS = 500  # runner.max_steps in configs/default.yaml when the shipped suites were made
@@ -213,6 +213,7 @@ def test_the_fingerprint_is_the_same_on_every_machine():
         "presets": "c3ee6c84200d17ef",
         "generated_20": "b4197ec34807e42d",
         "eval_v1": "ecf057b17554e38d",
+        "tune_v1": "5a248ce65778fe67",
         "val_v1": "f8c92cc9a0a011f2",
     }
 

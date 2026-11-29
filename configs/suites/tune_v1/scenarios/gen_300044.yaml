@@ -1,0 +1,28 @@
+name: gen_300044
+width: 40
+height: 30
+enemy_control: hold
+fog: false
+own:
+- {type: e4, x: 34, y: 20, facing: 256}
+- {type: 2tnk, x: 31, y: 17, facing: 256}
+- {type: e4, x: 33, y: 17, facing: 256}
+enemy:
+- {type: e1, x: 14, y: 18, facing: 768}
+- {type: e2, x: 11, y: 21, facing: 768}
+- {type: e1, x: 11, y: 17, facing: 768}
+- {type: e3, x: 9, y: 18, facing: 768}
+- {type: jeep, x: 12, y: 19, facing: 768}
+trees:
+- {type: tc04, x: 19, y: 26}
+- {type: t01, x: 13, y: 26}
+- {type: t06, x: 15, y: 25}
+- {type: t10, x: 18, y: 21}
+- {type: tc03, x: 17, y: 26}
+- {type: t01, x: 18, y: 20}
+- {type: tc05, x: 27, y: 9}
+- {type: t05, x: 21, y: 8}
+- {type: t16, x: 6, y: 6}
+- {type: t06, x: 5, y: 23}
+objectives:
+- {kind: attack, x: 11, y: 18}

@@ -11,12 +11,13 @@ from openra_agent.battle.terrain import TerrainOptions
 
 EVAL_SEEDS = 100_000
 VAL_SEEDS = 200_000
+TUNE_SEEDS = 300_000
 TRAINING_SEEDS = 1_000_000
 
 COMBINATIONS = tuple((fog, control) for fog in (False, True) for control in ("hunt", "hold"))
 TERRAIN_EVERY = 4  # every xth battle of a combination has terrain
 LIGHT_TERRAIN = TerrainOptions(lakes=(0, 1), forests=(1, 2), trees=(2, 6))
-OBJECTIVE_HINT = 3  # squad 0 attacks a cell within 3 cells of the enemy's starting centre
+OBJECTIVE_HINT = 3  # squad 0 attacks a cell within 3 cells of the enemy's starting center
 
 
 def options(fog: bool, control: str, terrain: bool) -> GeneratorOptions:

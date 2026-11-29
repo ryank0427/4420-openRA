@@ -1,0 +1,49 @@
+name: gen_300053
+width: 35
+height: 29
+enemy_control: hunt
+fog: true
+own:
+- {type: e3, x: 27, y: 12, facing: 345}
+- {type: e1, x: 30, y: 11, facing: 345}
+- {type: e3, x: 26, y: 10, facing: 345}
+- {type: e1, x: 27, y: 11, facing: 345}
+- {type: jeep, x: 28, y: 14, facing: 345}
+enemy:
+- {type: e4, x: 8, y: 22, facing: 857}
+- {type: e1, x: 11, y: 24, facing: 857}
+- {type: 1tnk, x: 12, y: 21, facing: 857}
+- {type: e1, x: 11, y: 23, facing: 857}
+trees:
+- {type: t08, x: 14, y: 7}
+- {type: t10, x: 16, y: 10}
+- {type: t08, x: 17, y: 9}
+- {type: t05, x: 17, y: 6}
+- {type: tc04, x: 11, y: 11}
+- {type: tc03, x: 21, y: 22}
+- {type: t05, x: 23, y: 21}
+- {type: t06, x: 25, y: 20}
+- {type: tc05, x: 25, y: 24}
+- {type: t16, x: 20, y: 25}
+- {type: tc04, x: 25, y: 22}
+- {type: t02, x: 2, y: 23}
+- {type: t01, x: 21, y: 17}
+- {type: tc01, x: 5, y: 4}
+water:
+- [32, 21]
+- [33, 21]
+- [32, 20]
+- [31, 20]
+- [33, 22]
+- [32, 19]
+- [33, 20]
+- [30, 20]
+- [33, 19]
+- [31, 21]
+- [30, 19]
+- [29, 19]
+- [30, 18]
+- [31, 18]
+- [30, 21]
+objectives:
+- {kind: attack, x: 12, y: 23}

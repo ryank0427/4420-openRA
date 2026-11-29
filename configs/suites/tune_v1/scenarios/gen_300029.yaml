@@ -1,0 +1,18 @@
+name: gen_300029
+width: 38
+height: 30
+enemy_control: hold
+fog: false
+own:
+- {type: e1, x: 22, y: 4, facing: 559}
+- {type: e3, x: 22, y: 5, facing: 559}
+- {type: e3, x: 20, y: 4, facing: 559}
+- {type: 2tnk, x: 20, y: 7, facing: 559}
+enemy:
+- {type: jeep, x: 25, y: 21, facing: 47}
+- {type: e3, x: 24, y: 25, facing: 47}
+- {type: e3, x: 26, y: 21, facing: 47}
+- {type: jeep, x: 23, y: 22, facing: 47}
+- {type: e3, x: 26, y: 23, facing: 47}
+objectives:
+- {kind: attack, x: 27, y: 24}

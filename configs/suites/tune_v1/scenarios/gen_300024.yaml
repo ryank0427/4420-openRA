@@ -1,0 +1,15 @@
+name: gen_300024
+width: 40
+height: 29
+enemy_control: hunt
+fog: false
+own:
+- {type: jeep, x: 27, y: 19, facing: 256}
+- {type: e2, x: 30, y: 18, facing: 256}
+enemy:
+- {type: e1, x: 14, y: 19, facing: 768}
+- {type: e2, x: 13, y: 18, facing: 768}
+- {type: e2, x: 13, y: 22, facing: 768}
+- {type: e1, x: 10, y: 22, facing: 768}
+objectives:
+- {kind: attack, x: 12, y: 18}

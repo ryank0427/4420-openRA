@@ -1,7 +1,7 @@
 """
 chooses an action prioritizing 1->4
-1. pull back a badly hurt unit under fire
-2. focus fire: every unit attacks one enemy
+1. pull back a badly hurt unit under fire (off by default: tuning found it lost more battles than it saved)
+2. focus fire: every unit attacks one enemy; orders stand a few steps after it slips out of sight
 3. chase: move towards the closest remembered enemy position when none are in sight
 4. search: move to the objective's position if exists, then move from waypoint to waypoint, squad performs a grid search
 """
@@ -22,17 +22,59 @@ from openra_agent.squads.tracker import FORGET_AFTER, known_dead
 Cell = tuple[int, int]
 Point = tuple[float, float]
 
-HURT = 0.35  # pulls back units below this hp %
+HURT = 0.0  # pulls back units below this hp % - any amount above 0 decreased win rate
 PULL_BACK = 4  # how far a unit pulls back when hurt
+LINGER = 3  # waits in place this many steps when enemy leaves sight before chasing 
+            # - fixed focus fire starting and stopping repeatedly on fog edge
+REGROUP = 4  # while searching, the squad's units moves towards their center when more than this many tiles apart
+             # - fixed squad being spread out and picked off 1 by 1 after finding enemy during search
 ARRIVED = 3  # distance from squad center to search location to be considered at location
-CHECKED = (
-    2 # distance from enemies last remembered location before deciding it has left
+CHECKED = 2  # distance from enemies last remembered location before deciding it has left
+STALLED = (
+    2  # steps until a unit decides it cannot get closer to a target, fixed units getting stuck on terrain
 )
-STALLED = 2  # steps until a unit decides it cannot get closer to a target, fixed units getting stuck on terrain
 WAYPOINTS = (1 / 6, 1 / 2, 5 / 6)  # fractions used to make waypoints for grid search
 
 NO_OP = SquadAction()
 MOVING = (SquadVerb.MOVE, SquadVerb.ATTACK_MOVE)
+FOCUS_RULES = ("value", "hp", "nearest")  # how the unit targeted by a focused fire is chosen
+ENGAGE_RULES = ("attack", "attack_move")  # how the squad attacks an enemy
+"""
+engage added as potential fix for losing scenarios where the squad failed to effectively handle a jeep circling them
+setting engage to attack_move allowed the squad to take out the jeeps but performed slightly worse overall,
+losing in other scenarios where focusing fire would have been more successful
+"""
+
+
+@dataclass(frozen=True)
+class TeacherSettings:
+    hurt: float = HURT
+    pull_back: int = PULL_BACK
+    arrived: int = ARRIVED
+    checked: int = CHECKED
+    stalled: int = STALLED
+    waypoints: tuple[float, ...] = WAYPOINTS
+    focus: str = "value"
+    engage: str = "attack"
+    linger: int = LINGER
+    regroup: int = REGROUP
+
+    def __post_init__(self) -> None:
+        found = []
+        if not (_number(self.hurt) and 0 <= self.hurt <= 1):
+            found.append(f"hurt {self.hurt!r} must be a share of health, 0 to 1")
+        for name in ("pull_back", "arrived", "checked", "stalled", "linger", "regroup"):
+            value = getattr(self, name)
+            if not (isinstance(value, int) and not isinstance(value, bool) and value >= 0):
+                found.append(f"{name} {value!r} must be a whole number, at least 0")
+        if not (self.waypoints and all(_number(f) and 0 <= f <= 1 for f in self.waypoints)):
+            found.append(f"waypoints {self.waypoints!r} must be fractions of the playable area, 0 to 1")
+        if self.engage not in ENGAGE_RULES:
+            found.append(f"engage {self.engage!r} must be one of: {', '.join(ENGAGE_RULES)}")
+        if self.focus not in FOCUS_RULES:
+            found.append(f"focus {self.focus!r} must be one of: {', '.join(FOCUS_RULES)}")
+        if found:
+            raise ValueError("bad teacher settings:\n- " + "\n- ".join(found))
 
 
 @dataclass(frozen=True)
@@ -42,7 +84,8 @@ class SeenEnemy:
 
 
 class TeacherMemory(Memory):
-    def __init__(self, forget_after: int = FORGET_AFTER) -> None:
+    def __init__(self, settings: TeacherSettings | None = None, forget_after: int = FORGET_AFTER) -> None:
+        self.settings = settings or TeacherSettings()
         self.forget_after = forget_after
         self.step = 0
         self.enemies: dict[int, SeenEnemy] = {}
@@ -51,10 +94,9 @@ class TeacherMemory(Memory):
         self.visited: set[Cell] = set()  # search points visited
         self.pulled_back: set[int] = set()  # hurt units that have pulled back, avoids endless retreat
         self.hurt: set[int] = set()  # our units that lost health since the last step
-        self.order: SquadAction | None = (
-            None
-        )
+        self.order: SquadAction | None = None  # the last squad-wide order, None to send the next one anyway
         self.sent_step = 0  # step the last order was sent
+        self.rally: Cell | None = None  # where the squad is regrouping, None when it isn't
         self._hp: dict[int, float] = {}
         self._last: Observation | None = None
 
@@ -81,18 +123,19 @@ class TeacherMemory(Memory):
 
 
 class Teacher(Agent):
-    def __init__(self, noise: float = 0.0, seed: int = 0) -> None:
+    def __init__(self, noise: float = 0.0, seed: int = 0, settings: TeacherSettings | None = None) -> None:
         if not (isinstance(noise, int | float) and not isinstance(noise, bool) and 0 <= noise <= 1):
             raise ValueError(f"noise must be a share of steps, 0 to 1, not {noise!r}")
         self.noise = noise
         self.seed = seed
+        self.settings = settings or TeacherSettings()
         self.rng = random.Random(seed)
 
     def start_battle(self, scenario: Scenario) -> None:
         self.rng = random.Random(zlib.crc32(f"{self.seed}/{scenario.name}".encode()))
 
     def make_memory(self) -> TeacherMemory:
-        return TeacherMemory()
+        return TeacherMemory(self.settings)
 
     def act(self, state: Observation, memory: Memory) -> LayerAction:
         if not isinstance(memory, TeacherMemory):
@@ -114,23 +157,28 @@ def decide(state: SquadObservation, memory: TeacherMemory) -> SquadAction:
     members = [(slot, unit) for slot, unit in enumerate(state.own_slots) if unit is not None]
     if not members:
         return NO_OP
-    centre = _centre([unit for _, unit in members])
+    center = _centre([unit for _, unit in members])
     visible = [(slot, enemy) for slot, enemy in enumerate(state.enemy_slots) if enemy is not None]
     for _, unit in members:
-        if unit.hp >= HURT:
+        if unit.hp >= memory.settings.hurt:
             memory.pulled_back.discard(unit.actor_id)
     if visible:
-        pull = _pull_back(state, memory, members, [enemy for _, enemy in visible], centre)
-        return pull if pull is not None else _focus_fire(memory, members, visible, centre)
+        pull = _pull_back(state, memory, members, [enemy for _, enemy in visible], center)
+        return pull if pull is not None else _focus_fire(state, memory, members, visible, center)
     memory.pulled_back.clear()
+    if _lingering(memory, members):
+        return NO_OP
     memory.focus = None
     if state.enemy_units:
-        nearest = min(state.enemy_units, key=lambda e: (_distance2(centre, _cell(e)), e.actor_id))
+        nearest = min(state.enemy_units, key=lambda e: (_distance2(center, _cell(e)), e.actor_id))
         return _attack_move(state, memory, members, _cell(nearest))
-    chase = _chase(memory, members, centre)
+    chase = _chase(memory, members, center)
     if chase is not None:
         return _attack_move(state, memory, members, chase)
-    return _attack_move(state, memory, members, _search_point(state, memory, members, centre))
+    rally = _rally_point(state, memory, members, center)
+    if rally is not None:
+        return _attack_move(state, memory, members, rally)
+    return _attack_move(state, memory, members, _search_point(state, memory, members, center))
 
 
 def random_action(rng: random.Random, state: SquadObservation) -> SquadAction:
@@ -150,19 +198,22 @@ def random_action(rng: random.Random, state: SquadObservation) -> SquadAction:
     return SquadAction(verb, unit)
 
 
-
 def _pull_back(
     state: SquadObservation,
     memory: TeacherMemory,
     members: list[tuple[int, Unit]],
     enemies: list[Unit],
-    centre: Point,
+    center: Point,
 ) -> SquadAction | None:
     for slot, unit in members:
-        if unit.hp >= HURT or unit.actor_id not in memory.hurt or unit.actor_id in memory.pulled_back:
+        if (
+            unit.hp >= memory.settings.hurt
+            or unit.actor_id not in memory.hurt
+            or unit.actor_id in memory.pulled_back
+        ):
             continue
         enemy = min(enemies, key=lambda e: (_distance2(_cell(unit), _cell(e)), e.actor_id))
-        cell = _retreat_cell(state, unit, enemy, centre)
+        cell = _retreat_cell(state, unit, enemy, center, memory.settings.pull_back)
         if cell is None:
             continue
         memory.pulled_back.add(unit.actor_id)
@@ -170,22 +221,28 @@ def _pull_back(
     return None
 
 
-def _retreat_cell(state: SquadObservation, unit: Unit, enemy: Unit, centre: Point) -> Cell | None:
+def _retreat_cell(
+    state: SquadObservation, unit: Unit, enemy: Unit, center: Point, distance: int
+) -> Cell | None:
     """the cell a unit retreats towards: opposite direction of nearest enemy and towards squad center"""
     away = _unit_vector(unit.cell_x - enemy.cell_x, unit.cell_y - enemy.cell_y)
     if away is None:
         return None
-    inward = _unit_vector(centre[0] - unit.cell_x, centre[1] - unit.cell_y) or (0.0, 0.0)
+    inward = _unit_vector(center[0] - unit.cell_x, center[1] - unit.cell_y) or (0.0, 0.0)
     direction = _unit_vector(away[0] + inward[0] / 2, away[1] + inward[1] / 2) or away
     cell = _inside(
-        state, (round(unit.cell_x + PULL_BACK * direction[0]), round(unit.cell_y + PULL_BACK * direction[1]))
+        state, (round(unit.cell_x + distance * direction[0]), round(unit.cell_y + distance * direction[1]))
     )
     further = _distance2(cell, _cell(enemy)) > (math.dist(_cell(unit), _cell(enemy)) + 1) ** 2
     return cell if further else None
 
 
 def _focus_fire(
-    memory: TeacherMemory, members: list[tuple[int, Unit]], visible: list[tuple[int, Unit]], centre: Point
+    state: SquadObservation,
+    memory: TeacherMemory,
+    members: list[tuple[int, Unit]],
+    visible: list[tuple[int, Unit]],
+    center: Point,
 ) -> SquadAction:
     in_range = [
         (slot, enemy)
@@ -194,23 +251,50 @@ def _focus_fire(
     ]
     current = next(((slot, enemy) for slot, enemy in visible if enemy.actor_id == memory.focus), None)
     if current is None or not (current in in_range or not in_range):
-        if in_range:
-            current = min(in_range, key=lambda se: (se[1].hp * unit_cost(se[1].type), se[0]))
+        if in_range and memory.settings.focus != "nearest":
+            current = min(in_range, key=lambda se: (_focus_score(memory.settings.focus, se[1]), se[0]))
         else:
-            current = min(visible, key=lambda se: (_distance2(centre, _cell(se[1])), se[0]))
+            current = min(visible, key=lambda se: (_distance2(center, _cell(se[1])), se[0]))
+    changed = current[1].actor_id != memory.focus
     memory.focus = current[1].actor_id
     memory.destination = None
-    action = SquadAction(SquadVerb.ATTACK, ALL_UNITS, target=current[0])
     resting = memory.pulled_back & memory.hurt
     idle = any(unit.is_idle and unit.actor_id not in resting for _, unit in members)
-    return _send(memory, action, resend=idle)
+    if memory.settings.engage == "attack_move":
+        if not (changed or idle) and memory.order is not None and memory.order.verb is SquadVerb.ATTACK_MOVE:
+            return NO_OP
+        action = _move_to(state, SquadVerb.ATTACK_MOVE, ALL_UNITS, _cell(current[1]))
+        memory.order, memory.sent_step = action, memory.step
+        return action
+    return _send(memory, SquadAction(SquadVerb.ATTACK, ALL_UNITS, target=current[0]), resend=idle)
 
 
-def _chase(memory: TeacherMemory, members: list[tuple[int, Unit]], centre: Point) -> Cell | None:
+def _lingering(memory: TeacherMemory, members: list[tuple[int, Unit]]) -> bool:
+    seen = memory.enemies.get(memory.focus) if memory.focus is not None else None
+    recent = seen is not None and memory.step - seen.step <= memory.settings.linger
+    return recent and not all(unit.is_idle for _, unit in members)
+
+
+def _rally_point(
+    state: SquadObservation, memory: TeacherMemory, members: list[tuple[int, Unit]], center: Point
+) -> Cell | None:
+    limit = memory.settings.regroup
+    if not limit or len(members) < 2:
+        memory.rally = None
+        return None
+    spread = max(math.dist(_cell(unit), center) for _, unit in members)
+    if memory.rally is not None and (spread <= limit / 2 or _stalled(memory, members)):
+        memory.rally = None
+    elif memory.rally is None and spread > limit:
+        memory.rally = _inside(state, (round(center[0]), round(center[1])))
+    return memory.rally
+
+
+def _chase(memory: TeacherMemory, members: list[tuple[int, Unit]], center: Point) -> Cell | None:
     """last known location of an enemy that retreated out of sight"""
     for seen in memory.remembered():
         cell = _cell(seen.unit)
-        if _distance2(centre, cell) <= CHECKED**2 or (
+        if _distance2(center, cell) <= memory.settings.checked**2 or (
             cell == memory.destination and _stalled(memory, members)
         ):
             memory.forget(seen.unit.actor_id)
@@ -220,15 +304,17 @@ def _chase(memory: TeacherMemory, members: list[tuple[int, Unit]], centre: Point
 
 
 def _search_point(
-    state: SquadObservation, memory: TeacherMemory, members: list[tuple[int, Unit]], centre: Point
+    state: SquadObservation, memory: TeacherMemory, members: list[tuple[int, Unit]], center: Point
 ) -> Cell:
     objective = state.objective
     target = _inside(state, (objective.x, objective.y)) if objective.has_position else None
     grid = [
-        (to_cell(fx, state.map_width), to_cell(fy, state.map_height)) for fy in WAYPOINTS for fx in WAYPOINTS
+        (to_cell(fx, state.map_width), to_cell(fy, state.map_height))
+        for fy in memory.settings.waypoints
+        for fx in memory.settings.waypoints
     ]
     for point in (target, *grid):
-        if point is not None and _distance2(centre, point) <= ARRIVED**2:
+        if point is not None and _distance2(center, point) <= memory.settings.arrived**2:
             memory.visited.add(point)
     if memory.destination is not None and _stalled(memory, members):
         memory.visited.add(memory.destination)
@@ -238,8 +324,7 @@ def _search_point(
     if not left:  # searched everywhere: start the round again
         memory.visited -= set(grid)
         left = grid
-    return min(left, key=lambda point: (_distance2(centre, point), point))
-
+    return min(left, key=lambda point: (_distance2(center, point), point))
 
 
 def _attack_move(
@@ -247,7 +332,8 @@ def _attack_move(
 ) -> SquadAction:
     memory.destination = cell
     action = _move_to(state, SquadVerb.ATTACK_MOVE, ALL_UNITS, cell)
-    short = any(unit.is_idle and _distance2(_cell(unit), cell) > ARRIVED**2 for _, unit in members)
+    arrived = memory.settings.arrived
+    short = any(unit.is_idle and _distance2(_cell(unit), cell) > arrived**2 for _, unit in members)
     return _send(memory, action, resend=short)
 
 
@@ -267,8 +353,16 @@ def _move_to(state: SquadObservation, verb: SquadVerb, unit: int, cell: Cell) ->
 
 def _stalled(memory: TeacherMemory, members: list[tuple[int, Unit]]) -> bool:
     moving = memory.order is not None and memory.order.verb in MOVING
-    return moving and memory.step - memory.sent_step >= STALLED and all(unit.is_idle for _, unit in members)
+    waited = memory.step - memory.sent_step >= memory.settings.stalled
+    return moving and waited and all(unit.is_idle for _, unit in members)
 
+
+def _focus_score(rule: str, enemy: Unit) -> float:
+    return enemy.hp * unit_cost(enemy.type) if rule == "value" else enemy.hp
+
+
+def _number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def _cell(unit: Unit) -> Cell:

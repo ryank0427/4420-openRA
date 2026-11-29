@@ -1,0 +1,17 @@
+name: gen_300027
+width: 38
+height: 32
+enemy_control: hold
+fog: false
+own:
+- {type: e4, x: 14, y: 24, facing: 10}
+- {type: e2, x: 14, y: 21, facing: 10}
+- {type: e4, x: 11, y: 20, facing: 10}
+enemy:
+- {type: e2, x: 11, y: 4, facing: 522}
+- {type: e1, x: 12, y: 3, facing: 522}
+- {type: e1, x: 12, y: 9, facing: 522}
+- {type: e1, x: 12, y: 5, facing: 522}
+- {type: e1, x: 11, y: 6, facing: 522}
+objectives:
+- {kind: attack, x: 12, y: 9}

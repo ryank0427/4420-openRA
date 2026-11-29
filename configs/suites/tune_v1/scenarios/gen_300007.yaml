@@ -1,0 +1,27 @@
+name: gen_300007
+width: 34
+height: 26
+enemy_control: hunt
+fog: false
+own:
+- {type: e1, x: 27, y: 18, facing: 162}
+- {type: e1, x: 29, y: 18, facing: 162}
+enemy:
+- {type: e2, x: 6, y: 7, facing: 674}
+- {type: e1, x: 10, y: 6, facing: 674}
+trees:
+- {type: t06, x: 18, y: 12}
+- {type: t02, x: 20, y: 13}
+- {type: tc03, x: 20, y: 9}
+- {type: t10, x: 18, y: 9}
+- {type: t06, x: 15, y: 23}
+- {type: tc05, x: 8, y: 17}
+water:
+- [12, 22]
+- [11, 22]
+- [11, 23]
+- [13, 22]
+- [11, 21]
+- [13, 23]
+objectives:
+- {kind: attack, x: 9, y: 5}

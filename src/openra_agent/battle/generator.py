@@ -194,20 +194,20 @@ def _centers(rng: random.Random, width: int, height: int, options: GeneratorOpti
 
 
 def _objective(
-    rng: random.Random, centre: Cell, width: int, height: int, options: GeneratorOptions
+    rng: random.Random, center: Cell, width: int, height: int, options: GeneratorOptions
 ) -> Objective:
     # objective location helps begin battles quicker when starting in fog
     assert options.objective_hint is not None
     dx, dy = rng.choice(disc(options.objective_hint))
-    x = min(max(centre[0] + dx, 1), width - 2)
-    y = min(max(centre[1] + dy, 1), height - 2)
+    x = min(max(center[0] + dx, 1), width - 2)
+    y = min(max(center[1] + dy, 1), height - 2)
     return Objective(ObjectiveKind.ATTACK, x, y)
 
 
-def _place(rng: random.Random, types: list[str], centre: Cell, facing: int, spread: int) -> list[UnitSpec]:
+def _place(rng: random.Random, types: list[str], center: Cell, facing: int, spread: int) -> list[UnitSpec]:
     cells = rng.sample(disc(spread), len(types))
     return [
-        UnitSpec(t, centre[0] + dx, centre[1] + dy, facing) for t, (dx, dy) in zip(types, cells, strict=True)
+        UnitSpec(t, center[0] + dx, center[1] + dy, facing) for t, (dx, dy) in zip(types, cells, strict=True)
     ]
 
 

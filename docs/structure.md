@@ -5,7 +5,8 @@ This is a navigational aid to track the utility/role of each file and directory 
 - attack_nearest.py: always attacks nearest enemy or moves towards them if they are out of attacking range
 - random.py: chooses a random action, if choosing to move, moves towards a random position on the map
 - teacher.py: a heuristic squad agent whose recorded battles will be the first data the VLA agent trains on
-  - new heuristic win rate only tested on a small number of battles
+  - tuned on tune_v1; on eval_v1 it wins 66% and beats AttackNearest
+  - TeacherSettings holds the values tuning can change
 ### battle/: prepares a fight, loads it to the server, and evaluates how it's going/how it went
 - env.py: plays one battle step by step on a game client, scores each step, and summarizes the battle
   - play_battle calls agent.reset, then agent.start_battle, then agent.make_memory, like run_episode
@@ -33,8 +34,9 @@ This is a navigational aid to track the utility/role of each file and directory 
 - types.py: defines data types used for all game related features
 
 ### eval/: measures how well an agent can perform
-- compare.py(outline only): compares the performance of 2 different agents who completed a number of episodes under identical circumstances
+- compare.py: compares 2 agents' results on the same suite: win/draw/loss with ranges, paired results, split by tag
 - mixes.py: creates a mix of battles agents can be evaluated on
+- run.py: plays a suite with a named agent and saves the results in a run folder in data/runs/
 - suite.py: saves and loads a fixed set of scenarios for comparing agents on the same battles
   - each suite is a folder in configs/suites/
   - each suite folder has a suite.yaml with its settings and a folder of Scenarios in the suite
@@ -59,6 +61,6 @@ This is a navigational aid to track the utility/role of each file and directory 
 - action.py: defines what a squad can do turns it into Commands
 - manager.py: SquadManager wraps one Agent to manage information flow in/out of each squad
   - uses a single policy to make decisions for each individual squad
-- objectives.py: defines objectives given from captain agent to a given squad
+- objectives.py: defines objectives given from captain agent to a given squad, and the instruction text a VLA reads
 - observation.py: defines the portion of the battle's Observation relative to a given squad
 - tracker.py: SquadTracker tracks which squad each of our units is in, and which enemies each squad tracks

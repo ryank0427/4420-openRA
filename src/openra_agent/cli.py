@@ -2,6 +2,7 @@ import argparse
 import logging
 import sys
 from collections import Counter
+from pathlib import Path
 
 import yaml
 
@@ -54,6 +55,32 @@ def build_parser() -> argparse.ArgumentParser:
         help="only draw how it starts: instant, plays nothing, no Docker needed",
     )
 
+    evaluate = commands.add_parser(
+        "eval",
+        parents=[config_options],
+        help="play every battle of a suite with an agent, on a running pool, and save the results",
+    )
+    evaluate.add_argument("--agent", choices=AGENT_NAMES, required=True, help="who plays our side")
+    evaluate.add_argument("--suite", required=True, help="a suite in configs/suites/, or a suite's folder")
+    evaluate.add_argument("--repeats", type=int, default=2, help="times each battle is played (default: 2)")
+    evaluate.add_argument(
+        "--seed", type=int, default=0, help="the agent's own seed (battle seeds are the suite's)"
+    )
+    evaluate.add_argument("--label", default=None, help="the agent's name in the results (default: --agent)")
+    evaluate.add_argument("--pool", default="main", help="the running pool to play on (default: main)")
+    evaluate.add_argument(
+        "--url",
+        action="append",
+        default=[],
+        help="play on this server instead of a pool; repeat for more workers",
+    )
+
+    compare = commands.add_parser(
+        "compare", help="compare two agents' results on the same suite, overall, battle by battle, and by tag"
+    )
+    compare.add_argument("baseline", help="a run folder from `oa eval`, or a results file")
+    compare.add_argument("candidate", help="a run folder from `oa eval`, or a results file")
+
     server = commands.add_parser("server", help="the game server: its image, and pools of containers")
     server_commands = server.add_subparsers(dest="server_command", metavar="<server command>", required=True)
     build = server_commands.add_parser(
@@ -101,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
         from openra_agent.server.stop import stop as stop_everything
 
         return stop_everything(args.dry_run)
+    if args.command == "compare":
+        return _compare(args.baseline, args.candidate)
     try:
         files = [CONFIG_DIR / "smoke.yaml", *args.config] if args.command == "smoke" else args.config
         config = load_config(files, args.set)
@@ -118,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
         print(yaml.safe_dump({"provenance": meta, "config": config.values}, sort_keys=False), end="")
     elif args.command == "battle":
         return _battle(config, args)
+    elif args.command == "eval":
+        return _eval(config, args)
     elif args.command == "server" and args.server_command == "build":
         return _server_build(config, args.push, args.platform)
     elif args.command == "server":
@@ -161,6 +192,85 @@ def _battle(config: Config, args: argparse.Namespace) -> int:
             f"{len(summaries)} battles: "
             + ", ".join(f"{name} {count}" for name, count in sorted(outcomes.items()))
         )
+    return 0
+
+
+def _eval(config: Config, args: argparse.Namespace) -> int:
+    from openra_agent.eval import run
+    from openra_agent.eval.compare import agent_stats, stats_text
+    from openra_agent.eval.suite import SuiteError, load_suite
+
+    _setup_logging()
+    label = args.label or args.agent
+    try:
+        suite = load_suite(Path(args.suite) if Path(args.suite).is_dir() else args.suite)
+    except (FileNotFoundError, SuiteError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    if args.url:
+        urls, server_pool = list(args.url), None
+    else:
+        found = _pool_urls(config, args.pool)
+        if isinstance(found, str):
+            print(f"error: {found}", file=sys.stderr)
+            return 1
+        urls, server_pool = found
+    folder = run.new_run(config, suite, label, server_pool)
+    total = len(suite.scenarios) * args.repeats
+    print(
+        f"{label} plays {suite.name} ({suite.fingerprint}) x{args.repeats}: {total} battles on {len(urls)} workers"
+    )
+    print(f"results: {folder}")
+    played: list = []
+
+    def report(result) -> None:
+        played.append(result)
+        outcome = result.summary.outcome if result.summary else f"failed: {result.error}"
+        print(f"[{len(played)}/{total}] {result.scenario} repeat {result.repeat}: {outcome}", flush=True)
+
+    try:
+        results = run.evaluate(
+            suite, args.agent, args.repeats, urls, seed=args.seed, label=label, on_result=report
+        )
+    except (RuntimeError, ValueError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("stopped: nothing saved", file=sys.stderr)
+        return 130
+    run.save_run(results, folder)
+    print(stats_text(agent_stats(results)))
+    return 0
+
+
+def _pool_urls(config: Config, name: str) -> tuple[list[str], dict] | str:
+    """one url per session of a running pool, or why the pool can't be used"""
+    from openra_agent.battle.oramap import write_oramap
+    from openra_agent.server.pool import Pool, PoolError, PoolSpec, reset_probe
+
+    try:
+        spec = PoolSpec.from_config(config, name=name)
+        pool = Pool(spec, reset_probe(write_oramap, spec.ticks_per_step))
+        bad = [state for state in pool.check() if not state.ok]
+        if bad:
+            problems = "; ".join(f"{state.server.name}: {state.problem}" for state in bad)
+            return f"pool {name} isn't ready ({problems}); start it with `uv run oa server up --name {name}`"
+        workers = spec.containers * spec.sessions
+        return [assignment.url for assignment in pool.assign(workers)], pool.describe()
+    except PoolError as error:
+        return str(error)
+
+
+def _compare(baseline: str, candidate: str) -> int:
+    from openra_agent.eval.compare import CompareError, compare
+    from openra_agent.eval.run import read_results
+
+    try:
+        comparison = compare(read_results(Path(baseline)), read_results(Path(candidate)))
+    except (CompareError, FileNotFoundError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(comparison.text())
     return 0
 
 

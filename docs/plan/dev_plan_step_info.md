@@ -196,7 +196,7 @@
 - **Notes:**
   - image library needs to be added to uv
   - Observation has no terrain or fog. The raw observation's spatial_map has both 
-  - Plan for an extra input saying which units are in the squad being drawn, and where to centre the view. Pass the
+  - Plan for an extra input saying which units are in the squad being drawn, and where to center the view. Pass the
     full Observation, not a squad's narrowed view, so other squads can be drawn too.
 
 ### 7.2 Squad observation encoding

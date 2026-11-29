@@ -9,14 +9,14 @@ from openra_agent.battle.validate import problems
 from openra_agent.core.config import load_config
 from openra_agent.core.types import StepSettings
 from openra_agent.eval import mixes
-from openra_agent.eval.mixes import COMBINATIONS, EVAL_SEEDS, TRAINING_SEEDS, VAL_SEEDS, mix
+from openra_agent.eval.mixes import COMBINATIONS, EVAL_SEEDS, TRAINING_SEEDS, TUNE_SEEDS, VAL_SEEDS, mix
 from openra_agent.eval.suite import Suite, load_suite, suite_problems
 from openra_agent.squads.objectives import ObjectiveKind
 
 
 def make_suites() -> tuple[Suite, ...]:
     """
-    how eval_v1 and val_v1 in configs/suites/ were made; to rebuild them after changing the mix, save each with
+    how eval_v1, val_v1 and tune_v1 in configs/suites/ were made; to rebuild them after changing the mix, save each with
     save_suite(suite, overwrite=True) and update their fingerprints in test_suite.py. The step settings come from
     configs/default.yaml, never a machine's local.yaml, so the suites are the same on every machine
     """
@@ -30,7 +30,7 @@ def make_suites() -> tuple[Suite, ...]:
             description=(
                 f"the evaluation mix, seeds from {EVAL_SEEDS}: 25 each of fog or clear x enemy hunts or holds, "
                 "2-5 units a side within 30% of each other's cost, light terrain in every 4th, and squad 0 "
-                "attacking a cell within 3 cells of the enemy's centre"
+                "attacking a cell within 3 cells of the enemy's center"
             ),
         ),
         Suite(
@@ -41,6 +41,16 @@ def make_suites() -> tuple[Suite, ...]:
             description=(
                 f"the evaluation mix, seeds from {VAL_SEEDS}: 5 each of fog or clear x enemy hunts or holds, with "
                 "eval_v1's objective hint; only for choosing checkpoints, never for reporting results"
+            ),
+        ),
+        Suite(
+            "tune_v1",
+            mix(25, TUNE_SEEDS),
+            settings.max_steps,
+            settings.ticks_per_step,
+            description=(
+                f"the evaluation mix, seeds from {TUNE_SEEDS}: 25 each of fog or clear x enemy hunts or holds; "
+                "only for tuning the teacher, so eval_v1 stays unseen until the final check"
             ),
         ),
     )
@@ -93,10 +103,10 @@ def test_a_seed_that_cant_generate_is_skipped(monkeypatch):
 
 
 def test_suites_and_training_never_share_seeds():
-    eval_suite, val_suite = make_suites()
-    used = [{int(s.name[4:]) for s in suite.scenarios} for suite in (eval_suite, val_suite)]
-    assert max(used[0]) < VAL_SEEDS and max(used[1]) < TRAINING_SEEDS
-    assert min(used[0]) >= EVAL_SEEDS and min(used[1]) >= VAL_SEEDS
+    ranges = [(EVAL_SEEDS, VAL_SEEDS), (VAL_SEEDS, TUNE_SEEDS), (TUNE_SEEDS, TRAINING_SEEDS)]
+    for suite, (low, high) in zip(make_suites(), ranges, strict=True):
+        used = {int(s.name[4:]) for s in suite.scenarios}
+        assert low <= min(used) and max(used) < high, suite.name  # training's seeds start at TRAINING_SEEDS
 
 
 @pytest.mark.parametrize("suite", make_suites(), ids=lambda suite: suite.name)
@@ -107,7 +117,7 @@ def test_the_saved_suites_are_exactly_what_make_suites_builds(suite):
 
 
 def test_eval_v1_has_25_of_each_combination_and_a_quarter_with_terrain():
-    eval_suite, val_suite = make_suites()
-    assert len(eval_suite.scenarios) == 100 and len(val_suite.scenarios) == 20
+    eval_suite, val_suite, tune_suite = make_suites()
+    assert len(eval_suite.scenarios) == len(tune_suite.scenarios) == 100 and len(val_suite.scenarios) == 20
     assert Counter(kind(b) for b in eval_suite.scenarios) == dict.fromkeys(COMBINATIONS, 25)
     assert sum(bool(b.trees or b.water) for b in eval_suite.scenarios) == 24  # 6 of each 25

@@ -101,14 +101,14 @@ class SquadTracker:
         enemy = self._enemies.get(actor_id)
         return self._step - enemy.last_seen if enemy is not None else None
 
-    def centre(self, squad: int) -> tuple[int, int, int]:
-        """the squad's centre as (sum of x, sum of y, members), so comparisons stay in whole numbers"""
+    def center(self, squad: int) -> tuple[int, int, int]:
+        """the squad's center as (sum of x, sum of y, members), so comparisons stay in whole numbers"""
         units = [self._units[actor_id] for actor_id in self.members(squad) if actor_id in self._units]
         return sum(u.cell_x for u in units), sum(u.cell_y for u in units), len(units)
 
     def distance2(self, squad: int, x: int, y: int) -> int:
-        """the squared distance from the squad's centre to (x, y), times its member count squared"""
-        sx, sy, n = self.centre(squad)
+        """the squared distance from the squad's center to (x, y), times its member count squared"""
+        sx, sy, n = self.center(squad)
         return (n * x - sx) ** 2 + (n * y - sy) ** 2
 
     def new_squad(self) -> int:

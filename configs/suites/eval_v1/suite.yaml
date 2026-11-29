@@ -1,7 +1,7 @@
 name: eval_v1
 description: 'the evaluation mix, seeds from 100000: 25 each of fog or clear x enemy hunts or holds, 2-5
   units a side within 30% of each other''s cost, light terrain in every 4th, and squad 0 attacking a cell
-  within 3 cells of the enemy''s centre'
+  within 3 cells of the enemy''s center'
 max_steps: 500
 ticks_per_step: 10
 fingerprint: ecf057b17554e38d
