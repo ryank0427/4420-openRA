@@ -1,0 +1,16 @@
+name: gen_100066
+width: 33
+height: 31
+enemy_control: hunt
+fog: true
+own:
+- {type: e3, x: 7, y: 19, facing: 847}
+- {type: e4, x: 8, y: 19, facing: 847}
+- {type: jeep, x: 4, y: 18, facing: 847}
+- {type: e1, x: 6, y: 21, facing: 847}
+- {type: jeep, x: 5, y: 17, facing: 847}
+enemy:
+- {type: e1, x: 27, y: 10, facing: 335}
+- {type: e1, x: 25, y: 6, facing: 335}
+- {type: jeep, x: 24, y: 6, facing: 335}
+- {type: 2tnk, x: 23, y: 9, facing: 335}

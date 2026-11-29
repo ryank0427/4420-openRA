@@ -53,13 +53,14 @@ def load_config(
     config_files: Sequence[str | Path] = (),
     overrides: Sequence[str] = (),
     config_dir: Path = CONFIG_DIR,
+    local: bool = True, # False uses default.yaml instead, used for battle config when running suites
 ) -> Config:
     default = config_dir / "default.yaml"
     values = _read_yaml(default)
     sources = [str(default)]
 
-    local = config_dir / "local.yaml"
-    for layer in ([local] if local.exists() else []) + [Path(f) for f in config_files]:
+    local_file = config_dir / "local.yaml"
+    for layer in ([local_file] if local and local_file.exists() else []) + [Path(f) for f in config_files]:
         _merge(values, _read_yaml(layer), where=str(layer))
         sources.append(str(layer))
 

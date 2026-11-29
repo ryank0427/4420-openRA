@@ -1,0 +1,38 @@
+name: gen_100015
+width: 38
+height: 31
+enemy_control: hunt
+fog: false
+own:
+- {type: e2, x: 4, y: 26, facing: 0}
+- {type: e1, x: 6, y: 25, facing: 0}
+enemy:
+- {type: e1, x: 6, y: 8, facing: 512}
+- {type: e1, x: 5, y: 7, facing: 512}
+trees:
+- {type: tc05, x: 30, y: 13}
+- {type: tc03, x: 30, y: 10}
+- {type: tc03, x: 28, y: 7}
+- {type: tc05, x: 25, y: 10}
+- {type: t05, x: 32, y: 26}
+- {type: t05, x: 31, y: 28}
+- {type: t01, x: 28, y: 26}
+- {type: tc03, x: 33, y: 26}
+- {type: tc02, x: 29, y: 27}
+- {type: t05, x: 18, y: 3}
+- {type: t01, x: 13, y: 4}
+- {type: t06, x: 28, y: 9}
+- {type: tc04, x: 30, y: 20}
+- {type: tc01, x: 11, y: 28}
+water:
+- [32, 2]
+- [31, 2]
+- [31, 1]
+- [31, 3]
+- [33, 2]
+- [32, 1]
+- [32, 3]
+- [32, 4]
+- [31, 4]
+- [33, 4]
+- [33, 3]

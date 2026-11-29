@@ -1,0 +1,29 @@
+name: gen_100086
+width: 36
+height: 31
+enemy_control: hold
+fog: true
+own:
+- {type: e3, x: 30, y: 14, facing: 277}
+- {type: e1, x: 32, y: 12, facing: 277}
+- {type: e2, x: 31, y: 13, facing: 277}
+- {type: e2, x: 29, y: 10, facing: 277}
+- {type: jeep, x: 31, y: 11, facing: 277}
+enemy:
+- {type: e3, x: 6, y: 16, facing: 789}
+- {type: e4, x: 7, y: 16, facing: 789}
+- {type: e3, x: 7, y: 17, facing: 789}
+- {type: e1, x: 7, y: 14, facing: 789}
+- {type: e4, x: 5, y: 16, facing: 789}
+trees:
+- {type: tc02, x: 25, y: 2}
+- {type: t02, x: 25, y: 5}
+- {type: t10, x: 20, y: 4}
+- {type: t02, x: 24, y: 5}
+- {type: tc05, x: 20, y: 2}
+- {type: t08, x: 20, y: 2}
+- {type: t08, x: 16, y: 6}
+- {type: t05, x: 14, y: 23}
+- {type: t02, x: 26, y: 26}
+- {type: t02, x: 21, y: 14}
+- {type: tc02, x: 22, y: 24}

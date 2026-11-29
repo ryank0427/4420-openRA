@@ -1,0 +1,15 @@
+name: gen_200007
+width: 40
+height: 30
+enemy_control: hold
+fog: false
+own:
+- {type: e3, x: 18, y: 24, facing: 155}
+- {type: e3, x: 19, y: 21, facing: 155}
+- {type: e1, x: 22, y: 24, facing: 155}
+- {type: e3, x: 21, y: 21, facing: 155}
+enemy:
+- {type: 2tnk, x: 5, y: 10, facing: 667}
+- {type: e1, x: 7, y: 12, facing: 667}
+- {type: e1, x: 4, y: 13, facing: 667}
+- {type: e2, x: 3, y: 12, facing: 667}

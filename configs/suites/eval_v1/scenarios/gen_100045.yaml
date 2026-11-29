@@ -1,0 +1,16 @@
+name: gen_100045
+width: 36
+height: 32
+enemy_control: hold
+fog: false
+own:
+- {type: e4, x: 26, y: 24, facing: 113}
+- {type: e1, x: 28, y: 24, facing: 113}
+- {type: jeep, x: 29, y: 27, facing: 113}
+- {type: e4, x: 31, y: 23, facing: 113}
+enemy:
+- {type: e1, x: 13, y: 5, facing: 625}
+- {type: e2, x: 14, y: 6, facing: 625}
+- {type: jeep, x: 17, y: 6, facing: 625}
+- {type: e1, x: 12, y: 6, facing: 625}
+- {type: e1, x: 16, y: 4, facing: 625}

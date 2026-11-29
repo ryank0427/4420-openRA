@@ -14,6 +14,7 @@ This is a navigational aid to track the utility/role of each file and directory 
 - examples.py: temporary file that generates a Scenario for testing
 - generator.py: creates varied random Scenarios for agents to begin battling from during training
 - oramap.py: tool that converts a Scenario into bytes for the game client (LiveGameClient)
+- parallel.py: plays many battles at once, one worker process per game session
 - presets.py: loads and saves Scenarios as .yaml files for putting an agent in a specific situation
 - rewards.py: calculates the reward value for a given step
 - scenario.py: describes the starting state of a single battle
@@ -35,11 +36,12 @@ This is a navigational aid to track the utility/role of each file and directory 
 
 ### eval/: measures how well an agent can perform
 - compare.py(outline only): compares the performance of 2 different agents who completed a number of episodes under identical circumstances
+- mixes.py: creates a mix of battles agents can be evaluated on
 - suite.py: saves and loads a fixed set of scenarios for comparing agents on the same battles
   - each suite is a folder in configs/suites/
   - each suite folder has a suite.yaml with its settings and a folder of Scenarios in the suite
   - stores a hashed fingerprint of settings to ensure compared results are from the same suite
-  - play_suite unimplemented
+  - play_suite plays every battle a number of times in parallel and returns the battles' results
 
 ### render/: converts game state into format for VLA inputs
 - state_vector.py: converts Observation into a representative vector

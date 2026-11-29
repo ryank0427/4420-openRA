@@ -62,7 +62,10 @@ class _Unit:
 class FakeGame:
     """Implements `GameClient`. `rejected` lists every command the game refused, for tests to inspect."""
 
-    def __init__(self) -> None:
+    def __init__(self, ticks_per_step: int = 10) -> None:
+        if not 1 <= ticks_per_step <= MAX_TICKS_PER_STEP:
+            raise ValueError(f"ticks_per_step must be 1-{MAX_TICKS_PER_STEP}, got {ticks_per_step}")
+        self.ticks_per_step = ticks_per_step
         self._units: dict[int, _Unit] = {}
         self._scenario: Scenario | None = None
         self._tick = 0
@@ -73,7 +76,8 @@ class FakeGame:
         self._kills_cost = 0
         self._deaths_cost = 0
 
-    def reset(self, scenario: Scenario) -> Observation:
+    def reset(self, scenario: Scenario, seed: int | None = None) -> Observation:
+        """the fake game has no randomness, so the seed changes nothing: every battle replays the same"""
         self._check_open()
         _validate(scenario)
         self._scenario = scenario
@@ -88,16 +92,14 @@ class FakeGame:
             self._units[actor_id] = _Unit(actor_id, side, spec.type, stats, spec.x, spec.y, stats.hp)
         return self._observe()
 
-    def step(self, commands: list[Command], ticks: int) -> Observation:
+    def step(self, commands: list[Command]) -> Observation:
         self._check_open()
         if self._scenario is None:
             raise RuntimeError("step() before reset()")
-        if not 1 <= ticks <= MAX_TICKS_PER_STEP:
-            raise ValueError(f"ticks must be 1-{MAX_TICKS_PER_STEP}, got {ticks}")
         if self._result is None:
             for command in commands:
                 self._apply(command)
-            for _ in range(ticks):
+            for _ in range(self.ticks_per_step):
                 self._advance()
                 if self._result is not None:
                     break

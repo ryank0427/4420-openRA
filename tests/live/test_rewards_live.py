@@ -37,7 +37,7 @@ def fight(seed: int, **options) -> Scenario:
 def env(max_steps: int):
     client = LiveGameClient(server_url(), TICKS, write_oramap, message_timeout=TIMEOUT)
     try:
-        yield BattleEnv(client, max_steps, TICKS, RewardWeights())
+        yield BattleEnv(client, max_steps, RewardWeights())
     finally:
         client.close()
 

@@ -40,7 +40,7 @@ def test_a_generated_battle_starts_as_generated_and_ends(label, seed):
     client = LiveGameClient(server_url(), TICKS, write_oramap, message_timeout=TIMEOUT)
     starts = []
     try:
-        env = BattleEnv(client, MAX_STEPS, TICKS, RewardWeights())
+        env = BattleEnv(client, MAX_STEPS, RewardWeights())
         summary = play_battle(
             env,
             scenario,

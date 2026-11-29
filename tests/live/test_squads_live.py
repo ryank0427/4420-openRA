@@ -82,7 +82,7 @@ class Recording(Agent):
 def battles():
     client = LiveGameClient(server_url(), TICKS, write_oramap, message_timeout=TIMEOUT)
     try:
-        yield BattleEnv(client, 1500, TICKS, RewardWeights())
+        yield BattleEnv(client, 1500, RewardWeights())
     finally:
         client.close()
 

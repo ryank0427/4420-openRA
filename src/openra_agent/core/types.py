@@ -1,5 +1,34 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from openra_agent.core.config import Config
+
+
+@dataclass(frozen=True)
+class StepSettings:
+    max_steps: int
+    ticks_per_step: int
+
+    def __post_init__(self) -> None:
+        found = step_problems(self.max_steps, self.ticks_per_step)
+        if found:
+            raise ValueError("bad step settings:\n- " + "\n- ".join(found))
+
+    @classmethod
+    def from_config(cls, config: Config) -> StepSettings:
+        return cls(config.get("runner.max_steps"), config.get("runner.ticks_per_step"))
+
+
+def step_problems(max_steps: object, ticks_per_step: object) -> list[str]:
+    return [
+        f"{name} must be a whole number of at least 1, not {value!r}"
+        for name, value in (("max_steps", max_steps), ("ticks_per_step", ticks_per_step))
+        if not (isinstance(value, int) and not isinstance(value, bool) and value >= 1)
+    ]
 
 
 class Verb(Enum):

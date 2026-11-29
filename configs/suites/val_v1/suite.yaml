@@ -1,0 +1,27 @@
+name: val_v1
+description: 'the evaluation mix, seeds from 200000: 5 each of fog or clear x enemy hunts or holds; only
+  for choosing checkpoints, never for reporting results'
+max_steps: 500
+ticks_per_step: 10
+fingerprint: 5090488785dcd436
+scenarios:
+- gen_200000
+- gen_200001
+- gen_200002
+- gen_200003
+- gen_200004
+- gen_200005
+- gen_200006
+- gen_200007
+- gen_200008
+- gen_200009
+- gen_200010
+- gen_200011
+- gen_200012
+- gen_200013
+- gen_200014
+- gen_200015
+- gen_200016
+- gen_200017
+- gen_200018
+- gen_200019

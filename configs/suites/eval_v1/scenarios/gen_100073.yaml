@@ -1,0 +1,38 @@
+name: gen_100073
+width: 32
+height: 28
+enemy_control: hunt
+fog: true
+own:
+- {type: e2, x: 26, y: 18, facing: 160}
+- {type: 1tnk, x: 23, y: 22, facing: 160}
+- {type: e1, x: 24, y: 18, facing: 160}
+enemy:
+- {type: e3, x: 4, y: 6, facing: 672}
+- {type: e1, x: 6, y: 9, facing: 672}
+- {type: e3, x: 5, y: 9, facing: 672}
+- {type: jeep, x: 7, y: 6, facing: 672}
+trees:
+- {type: tc03, x: 13, y: 13}
+- {type: t01, x: 15, y: 13}
+- {type: t08, x: 17, y: 19}
+- {type: t08, x: 12, y: 15}
+- {type: t01, x: 12, y: 15}
+- {type: tc02, x: 11, y: 13}
+- {type: t05, x: 18, y: 15}
+- {type: t01, x: 17, y: 16}
+- {type: tc02, x: 16, y: 15}
+- {type: t16, x: 17, y: 17}
+- {type: t05, x: 19, y: 14}
+- {type: tc02, x: 16, y: 1}
+- {type: t10, x: 27, y: 1}
+- {type: tc01, x: 15, y: 5}
+- {type: t06, x: 25, y: 1}
+water:
+- [30, 11]
+- [29, 11]
+- [28, 11]
+- [27, 11]
+- [29, 12]
+- [28, 10]
+- [28, 12]

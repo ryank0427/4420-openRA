@@ -181,14 +181,15 @@ def _open_server(config: Config) -> Iterator[GameClient]:
     from openra_agent.core.live_client import LiveGameClient
     from openra_agent.server.pool import Pool, PoolSpec, reset_probe
 
-    ticks = config.get("runner.ticks_per_step")
     spec = PoolSpec.from_config(config, name=POOL_NAME, containers=1, sessions=1, base_port=BASE_PORT)
-    pool = Pool(spec, reset_probe(write_oramap, ticks))
+    pool = Pool(spec, reset_probe(write_oramap, spec.ticks_per_step))
     pool.stop()
     client = None
     try:
         pool.start()
-        client = LiveGameClient(pool.servers[0].url, ticks, write_oramap, message_timeout=MESSAGE_TIMEOUT)
+        client = LiveGameClient(
+            pool.servers[0].url, spec.ticks_per_step, write_oramap, message_timeout=MESSAGE_TIMEOUT
+        )
         yield client
     finally:
         if client is not None:
@@ -217,7 +218,6 @@ def watch_all(
                 agent,
                 CommandsCodec(),
                 max_steps=config.get("runner.max_steps"),
-                ticks_per_step=config.get("runner.ticks_per_step"),
                 on_step=printer,
             )
             printer.finish()

@@ -129,7 +129,7 @@ def test_terms_add_up_and_weigh():
 
 
 def test_a_battle_at_the_step_limit_is_a_draw_with_its_bonus_on_the_last_step():
-    env = BattleEnv(FakeGame(), max_steps=5, ticks_per_step=10, weights=RewardWeights(draw=-2.0))
+    env = BattleEnv(FakeGame(), max_steps=5, weights=RewardWeights(draw=-2.0))
     env.reset(small_battle(0, enemy_control=EnemyControl.HOLD))
     steps = [env.step([]) for _ in range(5)]
     assert [s.done for s in steps] == [False] * 4 + [True]
@@ -143,13 +143,13 @@ def test_a_battle_at_the_step_limit_is_a_draw_with_its_bonus_on_the_last_step():
 
 def test_stepping_before_reset_and_a_step_limit_below_one_are_errors():
     with pytest.raises(RuntimeError, match="before reset"):
-        BattleEnv(FakeGame(), 5, 10, WEIGHTS).step([])
+        BattleEnv(FakeGame(), 5, WEIGHTS).step([])
     with pytest.raises(ValueError, match="at least 1"):
-        BattleEnv(FakeGame(), 0, 10, WEIGHTS)
+        BattleEnv(FakeGame(), 0, WEIGHTS)
 
 
 def test_the_server_decides_win_and_lose_and_the_bonus_comes_once():
-    env = BattleEnv(FakeGame(), max_steps=500, ticks_per_step=10, weights=WEIGHTS)
+    env = BattleEnv(FakeGame(), max_steps=500, weights=WEIGHTS)
     agent = AttackNearest()
     for seed in range(8):
         observation = env.reset(small_battle(seed))
@@ -165,7 +165,7 @@ def test_the_server_decides_win_and_lose_and_the_bonus_comes_once():
 
 
 def test_the_summary_adds_up():
-    env = BattleEnv(FakeGame(), 500, 10, WEIGHTS)
+    env = BattleEnv(FakeGame(), 500, WEIGHTS)
     outcomes = set()
     for seed in range(10):
         battle = small_battle(seed)
@@ -191,14 +191,14 @@ def test_the_summary_adds_up():
 
 
 def test_refused_orders_count_as_invalid_actions():
-    env = BattleEnv(FakeGame(), 3, 10, WEIGHTS)
+    env = BattleEnv(FakeGame(), 3, WEIGHTS)
     s = play_battle(env, small_battle(0, enemy_control=EnemyControl.HOLD), OrdersTheEnemy(), CommandsCodec())
     assert s.outcome == "draw" and s.invalid_actions == 3
 
 
 def test_play_battle_reports_every_step_like_the_runner():
     seen = []
-    env = BattleEnv(FakeGame(), 3, 10, WEIGHTS)
+    env = BattleEnv(FakeGame(), 3, WEIGHTS)
     play_battle(
         env,
         small_battle(0, enemy_control=EnemyControl.HOLD),
@@ -210,9 +210,9 @@ def test_play_battle_reports_every_step_like_the_runner():
 
 
 def test_rewards_rank_wins_above_draws_above_losses_on_the_fake_game():
-    env = BattleEnv(FakeGame(), 500, 10, WEIGHTS)
+    env = BattleEnv(FakeGame(), 500, WEIGHTS)
     played = [play_battle(env, small_battle(seed), AttackNearest(), CommandsCodec()) for seed in range(20)]
-    short = BattleEnv(FakeGame(), 20, 10, WEIGHTS)
+    short = BattleEnv(FakeGame(), 20, WEIGHTS)
     played += [
         play_battle(
             short, small_battle(seed, enemy_control=EnemyControl.HOLD, fog=True), Idle(), CommandsCodec()
@@ -253,11 +253,9 @@ def test_a_win_that_keeps_every_unit_badly_hurt_scores_below_one_that_loses_a_li
 
 
 def test_summarize_counts_outcomes_and_units_lost_per_win():
-    env = BattleEnv(FakeGame(), 500, 10, WEIGHTS)
+    env = BattleEnv(FakeGame(), 500, WEIGHTS)
     played = [play_battle(env, small_battle(seed), AttackNearest(), CommandsCodec()) for seed in range(10)]
-    played.append(
-        play_battle(BattleEnv(FakeGame(), 2, 10, WEIGHTS), small_battle(0), Idle(), CommandsCodec())
-    )
+    played.append(play_battle(BattleEnv(FakeGame(), 2, WEIGHTS), small_battle(0), Idle(), CommandsCodec()))
     totals = summarize(played)
     wins = [s for s in played if s.outcome == "win"]
     assert totals["battles"] == 11 and totals["draw"] == 1
@@ -271,23 +269,42 @@ def test_summarize_counts_outcomes_and_units_lost_per_win():
     }  # fmt: skip
 
 
+def test_play_battle_and_run_episode_pass_their_seed_to_the_game():
+    from openra_agent.core.runner import run_episode
+
+    class SeedRecorder(FakeGame):
+        def __init__(self) -> None:
+            super().__init__()
+            self.seeds: list[int | None] = []
+
+        def reset(self, scenario, seed=None):
+            self.seeds.append(seed)
+            return super().reset(scenario, seed)
+
+    game = SeedRecorder()
+    play_battle(BattleEnv(game, 2, WEIGHTS), small_battle(0), Idle(), CommandsCodec(), seed=7)
+    play_battle(BattleEnv(game, 2, WEIGHTS), small_battle(0), Idle(), CommandsCodec())
+    run_episode(game, small_battle(0), Idle(), CommandsCodec(), max_steps=2, seed=9)
+    assert game.seeds == [7, None, 9]
+
+
 def test_a_game_over_at_reset_still_scores_its_outcome():
     class OverAtOnce(FakeGame):
-        def reset(self, scenario):
-            first = super().reset(scenario)
+        def reset(self, scenario, seed=None):
+            first = super().reset(scenario, seed)
             return Observation(first.tick, 32, 24, (), first.enemy_units, True, Result.LOSE, 0, 0)
 
-    s = play_battle(BattleEnv(OverAtOnce(), 10, 10, WEIGHTS), small_battle(0), Idle(), CommandsCodec())
+    s = play_battle(BattleEnv(OverAtOnce(), 10, WEIGHTS), small_battle(0), Idle(), CommandsCodec())
     assert (s.outcome, s.steps, s.reward) == ("lose", 0, -10.0)
 
 
 def test_a_finished_game_without_a_result_is_a_draw():
     class NoResult(FakeGame):
-        def step(self, commands, ticks):
-            after = super().step(commands, ticks)
+        def step(self, commands):
+            after = super().step(commands)
             return Observation(after.tick, 32, 24, after.own_units, after.enemy_units, True, None, 0, 0)
 
-    env = BattleEnv(NoResult(), 10, 10, WEIGHTS)
+    env = BattleEnv(NoResult(), 10, WEIGHTS)
     env.reset(small_battle(0, enemy_control=EnemyControl.HOLD))
     assert env.step([]).outcome == "draw"
 
@@ -296,7 +313,7 @@ def test_an_army_without_a_cost_cant_be_scaled():
     for own, enemy, whose in [("harv", "e1", "our"), ("e1", "mcv", "the enemy's")]:
         battle = Scenario("t", 20, 12, [UnitSpec(own, 3, 5)], [UnitSpec(enemy, 15, 5)])
         with pytest.raises(ValueError, match=f"none of {whose} units has a cost"):
-            BattleEnv(FakeGame(), 10, 10, WEIGHTS).reset(battle)
+            BattleEnv(FakeGame(), 10, WEIGHTS).reset(battle)
 
 
 # ---- the live client's part, against a stand-in connection

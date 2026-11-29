@@ -1,0 +1,30 @@
+name: gen_100019
+width: 32
+height: 31
+enemy_control: hunt
+fog: false
+own:
+- {type: e4, x: 12, y: 19, facing: 910}
+- {type: 1tnk, x: 12, y: 18, facing: 910}
+- {type: e1, x: 9, y: 21, facing: 910}
+- {type: e1, x: 8, y: 19, facing: 910}
+- {type: e2, x: 12, y: 21, facing: 910}
+enemy:
+- {type: jeep, x: 19, y: 6, facing: 398}
+- {type: 1tnk, x: 22, y: 6, facing: 398}
+- {type: e1, x: 19, y: 8, facing: 398}
+- {type: e1, x: 19, y: 5, facing: 398}
+trees:
+- {type: t06, x: 28, y: 18}
+- {type: t05, x: 25, y: 17}
+- {type: t08, x: 24, y: 16}
+- {type: tc02, x: 27, y: 21}
+- {type: tc05, x: 5, y: 7}
+- {type: t16, x: 6, y: 12}
+- {type: tc01, x: 4, y: 9}
+- {type: t02, x: 8, y: 6}
+- {type: t06, x: 13, y: 5}
+- {type: tc02, x: 28, y: 13}
+- {type: tc01, x: 15, y: 24}
+- {type: t16, x: 2, y: 10}
+- {type: t06, x: 4, y: 8}

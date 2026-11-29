@@ -34,18 +34,16 @@ def test_game_does_not_advance_between_calls(client):
     first = client.reset(scenario)
     assert (first.map_width, first.map_height) == (scenario.width, scenario.height)  # our uploaded map
     assert len(first.own_units) == len(scenario.own)
-    before = client.step([], TICKS)
+    before = client.step([])
     time.sleep(5)  # about 125 ticks at normal speed if the game were running
-    after = client.step([], TICKS)
+    after = client.step([])
     assert after.tick - before.tick == TICKS
     assert [(u.cell_x, u.cell_y) for u in after.own_units] == [(u.cell_x, u.cell_y) for u in before.own_units]
 
 
 def test_a_scripted_agent_plays_a_battle_on_an_uploaded_map(client):
     scenario = small_battle(12, own_units=3, enemy_units=3, enemy_control=EnemyControl.HUNT)
-    summary = run_episode(
-        client, scenario, AttackNearest(), CommandsCodec(), max_steps=600, ticks_per_step=TICKS
-    )
+    summary = run_episode(client, scenario, AttackNearest(), CommandsCodec(), max_steps=600)
     print(summary)
     assert summary.outcome in ("win", "lose"), summary
     assert summary.ticks <= (summary.steps + 1) * TICKS  # +1: the empty step inside reset
@@ -79,9 +77,7 @@ def test_a_scripted_agent_plays_a_battle_on_an_uploaded_map(client):
     ],
 )
 def test_a_decided_game_ends_with_the_right_result(client, outcome, scenario):
-    summary = run_episode(
-        client, scenario, AttackNearest(), CommandsCodec(), max_steps=300, ticks_per_step=TICKS
-    )
+    summary = run_episode(client, scenario, AttackNearest(), CommandsCodec(), max_steps=300)
     print(summary)
     assert summary.outcome == outcome, summary
     assert (summary.own_units_left == 0) == (outcome == "lose")

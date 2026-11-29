@@ -1,0 +1,12 @@
+name: gen_100042
+width: 33
+height: 27
+enemy_control: hold
+fog: false
+own:
+- {type: e1, x: 8, y: 17, facing: 857}
+- {type: e1, x: 6, y: 15, facing: 857}
+- {type: e4, x: 8, y: 18, facing: 857}
+enemy:
+- {type: e3, x: 25, y: 6, facing: 345}
+- {type: e4, x: 26, y: 6, facing: 345}

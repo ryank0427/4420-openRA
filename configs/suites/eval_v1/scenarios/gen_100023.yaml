@@ -1,0 +1,27 @@
+name: gen_100023
+width: 33
+height: 27
+enemy_control: hunt
+fog: false
+own:
+- {type: e1, x: 25, y: 7, facing: 296}
+- {type: 1tnk, x: 27, y: 8, facing: 296}
+- {type: e3, x: 27, y: 6, facing: 296}
+- {type: e1, x: 24, y: 7, facing: 296}
+- {type: 1tnk, x: 24, y: 6, facing: 296}
+enemy:
+- {type: e4, x: 7, y: 13, facing: 808}
+- {type: 1tnk, x: 5, y: 14, facing: 808}
+- {type: 1tnk, x: 9, y: 13, facing: 808}
+trees:
+- {type: tc04, x: 15, y: 9}
+- {type: t01, x: 16, y: 4}
+- {type: tc02, x: 12, y: 10}
+- {type: t02, x: 14, y: 8}
+- {type: t02, x: 16, y: 6}
+- {type: tc04, x: 15, y: 13}
+- {type: t10, x: 10, y: 19}
+- {type: t06, x: 12, y: 17}
+- {type: t01, x: 9, y: 6}
+- {type: t01, x: 12, y: 1}
+- {type: tc04, x: 9, y: 3}

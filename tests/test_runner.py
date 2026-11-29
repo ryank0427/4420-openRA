@@ -12,7 +12,7 @@ from openra_agent.core.types import Command, Observation, Verb
 def play(seed: int, agent) -> tuple:
     """One battle, alternating fog and enemy behaviour by seed."""
     battle = small_battle(seed, fog=seed % 2 == 0, enemy_control=list(EnemyControl)[seed % 2])
-    summary = run_episode(FakeGame(), battle, agent, CommandsCodec(), max_steps=500, ticks_per_step=10)
+    summary = run_episode(FakeGame(), battle, agent, CommandsCodec(), max_steps=500)
     return summary.outcome, summary.steps, summary.ticks, summary.own_units_left
 
 
@@ -67,7 +67,6 @@ def test_the_runner_resets_the_agent_and_feeds_its_memory():
         agent,
         CommandsCodec(),
         max_steps=7,
-        ticks_per_step=10,
     )
     assert agent.resets == 1
     assert len(agent.states) == len(agent.memory.seen) == 7
@@ -83,7 +82,6 @@ def test_the_runner_reports_every_step_with_the_states_either_side():
         Recorder(),
         CommandsCodec(),
         max_steps=3,
-        ticks_per_step=10,
         on_step=lambda step, before, commands, after: seen.append((step, before.tick, commands, after.tick)),
     )
     assert seen == [(1, 0, [], 10), (2, 10, [], 20), (3, 20, [], 30)]
@@ -106,6 +104,14 @@ def test_the_random_agent_gives_only_valid_orders():
         own_ids = {u.actor_id for u in obs.own_units}
         assert all(c.actor_id in own_ids for c in action.commands)
         assert all(c.verb in (Verb.MOVE, Verb.ATTACK_MOVE, Verb.ATTACK, Verb.STOP) for c in action.commands)
-        obs = game.step(list(action.commands), 10)
+        obs = game.step(list(action.commands))
         assert obs.tick <= 5000, "the random agent should finish a hold battle"
     assert game.rejected == []
+
+
+def test_the_fake_game_steps_the_ticks_it_was_made_with():
+    game = FakeGame(ticks_per_step=7)
+    start = game.reset(small_battle(0, enemy_control=EnemyControl.HOLD))
+    assert game.step([]).tick - start.tick == 7 and game.ticks_per_step == 7
+    with pytest.raises(ValueError, match="ticks_per_step must be 1-5000, got 0"):
+        FakeGame(ticks_per_step=0)

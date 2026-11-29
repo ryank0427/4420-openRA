@@ -41,11 +41,11 @@ def play(map_data: bytes, url: str | None = None, timeout: float = TIMEOUT):
 
 def run(client: LiveGameClient, steps: int, commands=()):
     """Step until `steps` have run or the game is over; `commands` go in the first step only."""
-    observation = client.step(list(commands), TICKS)
+    observation = client.step(list(commands))
     for _ in range(steps - 1):
         if observation.done:
             break
-        observation = client.step([], TICKS)
+        observation = client.step([])
     return observation
 
 

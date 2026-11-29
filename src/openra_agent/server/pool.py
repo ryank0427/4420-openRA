@@ -218,7 +218,7 @@ def reset_probe(map_writer: Callable[[Scenario], bytes], ticks_per_step: int) ->
         client = LiveGameClient(url, ticks_per_step, map_writer, message_timeout=timeout)
         try:
             client.reset(CHECK_SCENARIO)
-            client.step([], ticks_per_step)
+            client.step([])
             return None
         except Exception as error:
             return repr(error)

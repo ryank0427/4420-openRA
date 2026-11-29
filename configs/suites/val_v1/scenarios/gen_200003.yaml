@@ -1,0 +1,36 @@
+name: gen_200003
+width: 40
+height: 30
+enemy_control: hunt
+fog: false
+own:
+- {type: e4, x: 16, y: 5, facing: 484}
+- {type: e1, x: 13, y: 8, facing: 484}
+- {type: e1, x: 14, y: 9, facing: 484}
+- {type: jeep, x: 15, y: 5, facing: 484}
+enemy:
+- {type: e3, x: 13, y: 23, facing: 996}
+- {type: e1, x: 11, y: 20, facing: 996}
+- {type: 2tnk, x: 12, y: 22, facing: 996}
+trees:
+- {type: tc02, x: 30, y: 19}
+- {type: t10, x: 32, y: 17}
+- {type: t16, x: 28, y: 20}
+- {type: tc02, x: 32, y: 20}
+- {type: t08, x: 34, y: 16}
+- {type: tc04, x: 20, y: 3}
+- {type: t16, x: 20, y: 8}
+- {type: t02, x: 20, y: 2}
+- {type: t05, x: 6, y: 9}
+- {type: tc01, x: 29, y: 12}
+- {type: t05, x: 20, y: 10}
+- {type: t01, x: 29, y: 20}
+water:
+- [26, 3]
+- [25, 3]
+- [24, 3]
+- [26, 2]
+- [25, 4]
+- [24, 2]
+- [24, 1]
+- [26, 1]

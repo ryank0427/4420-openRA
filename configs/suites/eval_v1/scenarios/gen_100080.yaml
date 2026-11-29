@@ -1,0 +1,17 @@
+name: gen_100080
+width: 34
+height: 27
+enemy_control: hold
+fog: true
+own:
+- {type: e3, x: 27, y: 21, facing: 211}
+- {type: jeep, x: 29, y: 18, facing: 211}
+- {type: 1tnk, x: 27, y: 20, facing: 211}
+- {type: e1, x: 29, y: 20, facing: 211}
+- {type: e1, x: 27, y: 18, facing: 211}
+enemy:
+- {type: e2, x: 8, y: 14, facing: 723}
+- {type: e3, x: 4, y: 14, facing: 723}
+- {type: e4, x: 8, y: 10, facing: 723}
+- {type: 1tnk, x: 7, y: 12, facing: 723}
+- {type: e4, x: 8, y: 13, facing: 723}

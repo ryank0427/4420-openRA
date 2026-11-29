@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from openra_agent.core.config import CONFIG_DIR, REPO_ROOT, ConfigError, load_config, parse_override
+from openra_agent.core.types import StepSettings, step_problems
 
 DEFAULT = """
 machine:
@@ -56,6 +57,29 @@ def test_layers_apply_in_order(config_dir, tmp_path):
 def test_local_yaml_is_optional(config_dir):
     assert not (config_dir / "local.yaml").exists()
     assert load_config(config_dir=config_dir).get("paths.data") == "data"
+
+
+def test_local_false_leaves_this_machines_settings_out(config_dir):
+    write(config_dir / "local.yaml", "server: {sessions: 4}\n")
+    config = load_config(config_dir=config_dir, local=False)
+    assert config.get("server.sessions") == 2 and config.sources == [str(config_dir / "default.yaml")]
+
+
+def test_step_settings_come_from_the_runner_section():
+    assert StepSettings.from_config(load_config(local=False)) == StepSettings(500, 10)
+    changed = load_config(overrides=["runner.max_steps=50", "runner.ticks_per_step=5"])
+    assert StepSettings.from_config(changed) == StepSettings(max_steps=50, ticks_per_step=5)
+
+
+def test_bad_step_settings_list_every_problem():
+    with pytest.raises(ValueError) as error:
+        StepSettings(0, True)
+    assert str(error.value) == (
+        "bad step settings:\n"
+        "- max_steps must be a whole number of at least 1, not 0\n"
+        "- ticks_per_step must be a whole number of at least 1, not True"
+    )
+    assert step_problems(500, 10) == []
 
 
 @pytest.mark.parametrize(

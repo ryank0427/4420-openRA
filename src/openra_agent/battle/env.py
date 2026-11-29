@@ -30,14 +30,12 @@ class BattleStep:
 
 
 class BattleEnv:
-    def __init__(
-        self, client: GameClient, max_steps: int, ticks_per_step: int, weights: RewardWeights
-    ) -> None:
+    def __init__(self, client: GameClient, max_steps: int, weights: RewardWeights) -> None:
+        """each step advances the game by the client's ticks_per_step"""
         if max_steps < 1:
             raise ValueError(f"max_steps must be at least 1, not {max_steps}")
         self.client = client
         self.max_steps = max_steps
-        self.ticks_per_step = ticks_per_step
         self.weights = weights
         self.own_scale = 1.0
         self.enemy_scale = 1.0
@@ -49,13 +47,13 @@ class BattleEnv:
     def done(self) -> bool:
         return self.outcome is not None
 
-    def reset(self, scenario: Scenario) -> Observation:
+    def reset(self, scenario: Scenario, seed: int | None = None) -> Observation:
         self.own_scale = army_scale(spec.type for spec in scenario.own)
         self.enemy_scale = army_scale((spec.type for spec in scenario.enemy), side="the enemy's")
         self.steps = 0
         self.outcome = None
         self._last = None
-        observation = self.client.reset(scenario)
+        observation = self.client.reset(scenario, seed=seed)
         self._last = observation
         self.outcome = _outcome(observation) if observation.done else None
         return observation
@@ -66,7 +64,7 @@ class BattleEnv:
         if self.done:
             raise RuntimeError(f"the battle is over ({self.outcome}): reset() first")
         before = self._last
-        after = self.client.step(commands, self.ticks_per_step)
+        after = self.client.step(commands)
         self.steps += 1
         self._last = after
         if after.done:
@@ -113,13 +111,18 @@ class BattleSummary:
 
 
 def play_battle(
-    env: BattleEnv, scenario: Scenario, agent: Agent, codec: Codec, on_step: OnStep | None = None
+    env: BattleEnv,
+    scenario: Scenario,
+    agent: Agent,
+    codec: Codec,
+    on_step: OnStep | None = None,
+    seed: int | None = None,
 ) -> BattleSummary:
     started = time.monotonic()
     agent.reset()
     agent.start_battle(scenario)
     memory = agent.make_memory()
-    first = observation = env.reset(scenario)
+    first = observation = env.reset(scenario, seed=seed)
     totals = RewardTerms()
     reward = env.weights.end(env.outcome)
     server_rewards: list[float] = []

@@ -1,0 +1,26 @@
+name: gen_100048
+width: 39
+height: 30
+enemy_control: hold
+fog: false
+own:
+- {type: e3, x: 8, y: 5, facing: 716}
+- {type: e1, x: 9, y: 6, facing: 716}
+enemy:
+- {type: e4, x: 24, y: 10, facing: 204}
+- {type: e1, x: 26, y: 14, facing: 204}
+trees:
+- {type: t06, x: 15, y: 5}
+- {type: tc03, x: 13, y: 1}
+- {type: tc03, x: 15, y: 3}
+- {type: t08, x: 15, y: 1}
+- {type: t05, x: 6, y: 16}
+- {type: t16, x: 7, y: 18}
+- {type: t02, x: 3, y: 17}
+- {type: t10, x: 3, y: 20}
+- {type: t08, x: 5, y: 17}
+- {type: tc05, x: 10, y: 24}
+- {type: tc04, x: 22, y: 3}
+- {type: t02, x: 13, y: 17}
+- {type: t06, x: 36, y: 8}
+- {type: t10, x: 9, y: 27}

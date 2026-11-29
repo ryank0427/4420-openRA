@@ -32,7 +32,7 @@ SMALL = Suite(
     ticks_per_step=10,
     description="Two small battles.",
 )
-SHIPPED = ["generated_20", "presets"]
+SHIPPED = ["eval_v1", "generated_20", "presets", "val_v1"]  # eval_v1 and val_v1 are tested in test_mixes.py
 
 # how the suites in configs/suites/ were made; save each with save_suite(suite, overwrite=True) to rebuild them
 SHIPPED_MAX_STEPS = 500  # runner.max_steps in configs/default.yaml when the shipped suites were made
@@ -211,6 +211,8 @@ def test_the_fingerprint_is_the_same_on_every_machine():
     assert {name: load_suite(name).fingerprint for name in SHIPPED} == {
         "presets": "c3ee6c84200d17ef",
         "generated_20": "b4197ec34807e42d",
+        "eval_v1": "3c762ff2e73dfc4c",
+        "val_v1": "5090488785dcd436",
     }
 
 
@@ -387,7 +389,7 @@ def test_the_projects_suites_hold_the_battles_they_describe():
     ]
 
 
-@pytest.mark.parametrize("name", SHIPPED)
+@pytest.mark.parametrize("name", ["generated_20", "presets"])  # eval_v1 and val_v1: test_play_suite.py
 def test_every_battle_in_a_loaded_suite_plays_to_an_end(name):
     suite = load_suite(name)
     for scenario in suite.scenarios:
@@ -397,7 +399,6 @@ def test_every_battle_in_a_loaded_suite_plays_to_an_end(name):
             AttackNearest(),
             CommandsCodec(),
             max_steps=suite.max_steps,
-            ticks_per_step=suite.ticks_per_step,
         )
         assert summary.scenario == scenario.name
         assert summary.outcome in ("win", "lose", "truncated") and 0 < summary.steps <= suite.max_steps

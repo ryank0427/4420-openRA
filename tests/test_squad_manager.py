@@ -99,13 +99,13 @@ class Calls(Agent):
 
 def test_run_episode_calls_start_battle_after_reset_and_before_make_memory():
     agent = Calls()
-    run_episode(FakeGame(), two_squads(), agent, CommandsCodec(), max_steps=1, ticks_per_step=10)
+    run_episode(FakeGame(), two_squads(), agent, CommandsCodec(), max_steps=1)
     assert agent.calls == ["reset", "start_battle two_squads", "make_memory"]
 
 
 def test_play_battle_calls_start_battle_after_reset_and_before_make_memory():
     agent = Calls()
-    play_battle(BattleEnv(FakeGame(), 1, 10, WEIGHTS), two_squads(), agent, CommandsCodec())
+    play_battle(BattleEnv(FakeGame(), 1, WEIGHTS), two_squads(), agent, CommandsCodec())
     assert agent.calls == ["reset", "start_battle two_squads", "make_memory"]
 
 
@@ -119,7 +119,7 @@ def test_start_battle_does_nothing_by_default():
 def test_each_squad_sees_and_orders_only_its_own_units():
     agent = Recording()
     manager = SquadManager(agent)
-    summary = play_battle(BattleEnv(FakeGame(), 500, 10, WEIGHTS), two_squads(), manager, CommandsCodec())
+    summary = play_battle(BattleEnv(FakeGame(), 500, WEIGHTS), two_squads(), manager, CommandsCodec())
     squads = by_memory(agent)
     assert len(squads) == 2  # one memory per squad
     for calls, members in zip(squads, SQUAD_UNITS, strict=True):
@@ -138,7 +138,6 @@ def test_both_squads_orders_reach_the_game_in_the_same_step():
         SquadManager(AttackNearest()),
         CommandsCodec(),
         max_steps=5,
-        ticks_per_step=10,
         on_step=lambda step, before, commands, after: steps.append({c.actor_id for c in commands}),
     )
     assert steps[0] == SQUAD_UNITS[0] | SQUAD_UNITS[1]  # every unit idle at first: both squads order at once
@@ -147,7 +146,7 @@ def test_both_squads_orders_reach_the_game_in_the_same_step():
 def test_one_agent_serves_every_squad_with_a_memory_each():
     agent = Recording()
     manager = SquadManager(agent)
-    run_episode(FakeGame(), two_squads(), manager, CommandsCodec(), max_steps=3, ticks_per_step=10)
+    run_episode(FakeGame(), two_squads(), manager, CommandsCodec(), max_steps=3)
     assert agent.resets == 1 and agent.started == ["two_squads"]  # passed on once per battle, not per squad
     assert agent.memories_made == 2 and len(by_memory(agent)) == 2
     assert len(agent.calls) == 2 * 3  # each squad once per step

@@ -1,0 +1,27 @@
+name: gen_200018
+width: 32
+height: 27
+enemy_control: hold
+fog: true
+own:
+- {type: e1, x: 8, y: 11, facing: 768}
+- {type: jeep, x: 8, y: 9, facing: 768}
+- {type: e4, x: 11, y: 8, facing: 768}
+- {type: e1, x: 10, y: 6, facing: 768}
+enemy:
+- {type: e1, x: 27, y: 9, facing: 256}
+- {type: e1, x: 23, y: 10, facing: 256}
+- {type: 1tnk, x: 28, y: 8, facing: 256}
+trees:
+- {type: t02, x: 9, y: 22}
+- {type: tc03, x: 6, y: 24}
+- {type: t08, x: 8, y: 23}
+- {type: tc04, x: 6, y: 21}
+- {type: t06, x: 5, y: 23}
+- {type: t16, x: 3, y: 22}
+- {type: tc01, x: 4, y: 1}
+- {type: tc01, x: 11, y: 24}
+- {type: tc02, x: 15, y: 3}
+- {type: t05, x: 18, y: 23}
+- {type: t06, x: 14, y: 2}
+- {type: t02, x: 23, y: 19}

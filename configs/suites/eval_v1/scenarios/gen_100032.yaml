@@ -1,0 +1,38 @@
+name: gen_100032
+width: 35
+height: 28
+enemy_control: hold
+fog: false
+own:
+- {type: e3, x: 20, y: 6, facing: 402}
+- {type: 1tnk, x: 22, y: 4, facing: 402}
+enemy:
+- {type: 2tnk, x: 11, y: 20, facing: 914}
+- {type: e3, x: 11, y: 24, facing: 914}
+trees:
+- {type: t06, x: 29, y: 18}
+- {type: tc03, x: 31, y: 13}
+- {type: tc02, x: 30, y: 17}
+- {type: t06, x: 32, y: 18}
+- {type: t02, x: 30, y: 15}
+- {type: t08, x: 31, y: 16}
+- {type: t05, x: 31, y: 11}
+- {type: t08, x: 30, y: 13}
+- {type: t01, x: 32, y: 16}
+- {type: t10, x: 32, y: 15}
+- {type: t01, x: 21, y: 17}
+- {type: tc05, x: 26, y: 12}
+- {type: t06, x: 4, y: 23}
+- {type: tc02, x: 9, y: 12}
+- {type: t10, x: 20, y: 14}
+water:
+- [7, 13]
+- [7, 14]
+- [6, 13]
+- [6, 12]
+- [5, 13]
+- [5, 12]
+- [6, 11]
+- [6, 14]
+- [6, 15]
+- [5, 14]

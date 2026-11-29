@@ -23,6 +23,7 @@ from openra_agent.core.interfaces import CommandsCodec
 from openra_agent.core.live_client import LiveGameClient
 from openra_agent.core.provenance import start_run
 from openra_agent.core.runner import run_episode
+from openra_agent.core.types import StepSettings
 from openra_agent.server.pool import Assignment, Pool, PoolError, PoolSpec, Supervisor, reset_probe
 
 log = logging.getLogger(__name__)
@@ -36,10 +37,10 @@ MEMORY_GAMES = 50  # min number of games before memory leak check runs
 MEMORY_LIMIT_MB = 5.0  # flags memory leaks over this amount
 
 
-def _worker(
-    assignment: Assignment, ticks_per_step: int, max_steps: int, seconds: float, events: Any, go: Any
-) -> None:
-    client = LiveGameClient(assignment.url, ticks_per_step, write_oramap, message_timeout=MESSAGE_TIMEOUT)
+def _worker(assignment: Assignment, settings: StepSettings, seconds: float, events: Any, go: Any) -> None:
+    client = LiveGameClient(
+        assignment.url, settings.ticks_per_step, write_oramap, message_timeout=MESSAGE_TIMEOUT
+    )
     agent, codec, scenario = AttackNearest(), CommandsCodec(), five_v_five("smoke")
     try:
         events.put(("ready", assignment.worker, assignment.server, time.time(), ""))
@@ -48,9 +49,7 @@ def _worker(
         end_at = time.time() + seconds
         while time.time() < end_at:
             try:
-                summary = run_episode(
-                    client, scenario, agent, codec, max_steps=max_steps, ticks_per_step=ticks_per_step
-                )
+                summary = run_episode(client, scenario, agent, codec, max_steps=settings.max_steps)
             except Exception as error:
                 events.put(("failure", assignment.worker, assignment.server, time.time(), repr(error)))
                 time.sleep(FAILURE_PAUSE)
@@ -102,7 +101,7 @@ def play(
     processes = [
         context.Process(
             target=_worker,
-            args=(item, pool.spec.ticks_per_step, config.get("runner.max_steps"), seconds, events, go),
+            args=(item, StepSettings.from_config(config), seconds, events, go),
             daemon=True,
         )
         for item in assignments
@@ -266,7 +265,6 @@ def races_verdict(rounds: Sequence[dict]) -> list[str]:
 
 
 def _pool_for(config: Config, containers: int | None = None, sessions: int | None = None) -> Pool:
-    ticks = config.get("runner.ticks_per_step")
     spec = PoolSpec.from_config(
         config,
         name=config.get("smoke.pool_name"),
@@ -274,7 +272,7 @@ def _pool_for(config: Config, containers: int | None = None, sessions: int | Non
         containers=containers or config.get("server.pool.containers"),
         sessions=sessions or config.get("server.pool.sessions"),
     )
-    return Pool(spec, reset_probe(write_oramap, ticks))
+    return Pool(spec, reset_probe(write_oramap, spec.ticks_per_step))
 
 
 def _engine_errors(pool: Pool) -> dict[int, int]:
@@ -293,7 +291,6 @@ def _run_tier1(pool: Pool, config: Config, run_dir: Path) -> tuple[list[str], di
             AttackNearest(),
             CommandsCodec(),
             max_steps=config.get("runner.max_steps"),
-            ticks_per_step=pool.spec.ticks_per_step,
         )
         tally.games = 1
         tally.outcomes[summary.outcome] += 1

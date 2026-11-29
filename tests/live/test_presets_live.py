@@ -22,7 +22,7 @@ def test_a_preset_plays_on_the_server_as_written(name):
     client = LiveGameClient(server_url(), TICKS, write_oramap, message_timeout=TIMEOUT)
     starts = []
     try:
-        env = BattleEnv(client, MAX_STEPS, TICKS, RewardWeights())
+        env = BattleEnv(client, MAX_STEPS, RewardWeights())
         summary = play_battle(
             env,
             scenario,

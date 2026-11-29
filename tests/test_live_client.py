@@ -105,6 +105,15 @@ def test_reset_keeps_the_clients_bot_type_when_the_enemy_isnt_a_bot(control):
     assert stand_in.reset_kwargs["bot_type"] == "easy"
 
 
+def test_reset_passes_a_seed_to_the_server_and_leaves_it_out_when_there_is_none():
+    stand_in = StandIn([raw(0), raw(10), raw(0), raw(10)])
+    client = client_with(stand_in)
+    client.reset(small_battle(0), seed=123)
+    assert stand_in.reset_kwargs["seed"] == 123
+    client.reset(small_battle(0))
+    assert "seed" not in stand_in.reset_kwargs  # the server then picks its own
+
+
 def test_two_resets_never_reuse_a_map_name():
     stand_in = StandIn([raw(0), raw(10), raw(0), raw(10)])
     client = client_with(stand_in)
@@ -123,7 +132,7 @@ def test_step_converts_commands_and_the_result():
     stand_in = StandIn([raw(0), raw(10, [TANK]), raw(20, [TANK], done=True, result="win")])
     client = client_with(stand_in)
     client.reset(small_battle(0))
-    obs = client.step([Command(Verb.ATTACK, 5, target_actor_id=9)], 10)
+    obs = client.step([Command(Verb.ATTACK, 5, target_actor_id=9)])
     sent = stand_in.actions[-1].commands[0]
     assert (sent.action.value, sent.actor_id, sent.target_actor_id, sent.target_x) == ("attack", 5, 9, 0)
     assert obs.done and obs.result is Result.WIN
@@ -140,8 +149,7 @@ def test_orders_for_actors_that_arent_ours_are_dropped():
             Command(Verb.ATTACK, TANK.actor_id, target_actor_id=RIFLE.actor_id),
             Command(Verb.SET_RALLY_POINT, BARRACKS.actor_id, target_x=2, target_y=2),
             Command(Verb.TRAIN, item_type="e1"),  # names no actor
-        ],
-        10,
+        ]
     )
     assert [c.actor_id for c in stand_in.actions[-1].commands] == [TANK.actor_id, BARRACKS.actor_id, 0]
     assert client.rejected == [enemy_order]
@@ -153,17 +161,14 @@ def test_no_call_reaches_the_server_after_the_game_ends():
     )
     client = client_with(stand_in)
     client.reset(small_battle(0))
-    final = client.step([], 10)
+    final = client.step([])
     sent = len(stand_in.actions)
-    assert client.step([], 10) is final and len(stand_in.actions) == sent
+    assert client.step([]) is final and len(stand_in.actions) == sent
     assert not client.reset(small_battle(0)).done  # a new game starts over
 
 
-def test_step_with_other_tick_counts_is_refused():
-    client = client_with(StandIn([raw(0), raw(10)]))
-    client.reset(small_battle(0))
-    with pytest.raises(ValueError):
-        client.step([], 5)
+def test_the_client_knows_its_ticks_per_step_from_when_it_was_made():
+    assert client_with(StandIn([])).ticks_per_step == 10
 
 
 def test_a_dropped_connection_loses_the_episode_and_the_next_reset_reconnects():
@@ -171,10 +176,10 @@ def test_a_dropped_connection_loses_the_episode_and_the_next_reset_reconnects():
     client = client_with(stand_in)
     client.reset(small_battle(0))
     with pytest.raises(SessionLost):
-        client.step([], 10)
+        client.step([])
     assert stand_in.closed and client._env is None
     with pytest.raises(SessionLost):
-        client.step([], 10)  # no session until the next reset
+        client.step([])  # no session until the next reset
 
 
 def test_every_verb_maps_to_an_openra_rl_action():

@@ -1,0 +1,26 @@
+name: gen_200013
+width: 32
+height: 32
+enemy_control: hunt
+fog: true
+own:
+- {type: jeep, x: 4, y: 18, facing: 844}
+- {type: e1, x: 4, y: 15, facing: 844}
+- {type: e1, x: 6, y: 14, facing: 844}
+- {type: e1, x: 6, y: 16, facing: 844}
+enemy:
+- {type: jeep, x: 24, y: 5, facing: 332}
+- {type: e1, x: 26, y: 6, facing: 332}
+- {type: e4, x: 23, y: 7, facing: 332}
+trees:
+- {type: t16, x: 7, y: 25}
+- {type: t10, x: 5, y: 25}
+- {type: tc01, x: 8, y: 23}
+- {type: t10, x: 4, y: 24}
+- {type: tc02, x: 6, y: 24}
+- {type: t08, x: 10, y: 22}
+- {type: tc01, x: 14, y: 5}
+- {type: t02, x: 23, y: 29}
+- {type: t01, x: 20, y: 27}
+- {type: tc04, x: 7, y: 5}
+- {type: tc01, x: 15, y: 19}

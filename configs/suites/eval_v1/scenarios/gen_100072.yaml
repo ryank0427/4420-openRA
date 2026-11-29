@@ -1,0 +1,11 @@
+name: gen_100072
+width: 37
+height: 32
+enemy_control: hunt
+fog: true
+own:
+- {type: e1, x: 8, y: 26, facing: 903}
+- {type: e2, x: 10, y: 26, facing: 903}
+enemy:
+- {type: e1, x: 18, y: 14, facing: 391}
+- {type: e1, x: 22, y: 12, facing: 391}

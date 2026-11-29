@@ -1,0 +1,12 @@
+name: gen_100013
+width: 34
+height: 29
+enemy_control: hunt
+fog: false
+own:
+- {type: e1, x: 9, y: 9, facing: 670}
+- {type: e4, x: 7, y: 8, facing: 670}
+- {type: e3, x: 9, y: 5, facing: 670}
+enemy:
+- {type: e1, x: 26, y: 20, facing: 158}
+- {type: jeep, x: 27, y: 20, facing: 158}

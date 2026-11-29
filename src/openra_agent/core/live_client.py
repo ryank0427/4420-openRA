@@ -45,16 +45,17 @@ class LiveGameClient:
         self._last: Observation | None = None
         self._env = None
 
-    def reset(self, scenario: Scenario) -> Observation:
+    def reset(self, scenario: Scenario, seed: int | None = None) -> Observation:
         self._last = None
         self.rejected = []
         map_name = f"oa_{scenario.name}_{uuid.uuid4().hex[:8]}.oramap"
         map_data = base64.b64encode(self.map_writer(scenario)).decode("ascii")
+        options = {"map_data": map_data, "map_name": map_name, "bot_type": self._bot_for(scenario)}
+        if seed is not None:
+            options["seed"] = seed
         env = self._connected()
         try:
-            start = env.reset(
-                map_data=map_data, map_name=map_name, bot_type=self._bot_for(scenario)
-            ).observation
+            start = env.reset(**options).observation
             first = _with_done_and_reward(env.step(OpenRAAction(commands=[])))
         except Exception as error:
             self._drop()
@@ -70,9 +71,7 @@ class LiveGameClient:
         )
         return self._convert(first)
 
-    def step(self, commands: list[Command], ticks: int) -> Observation:
-        if ticks != self.ticks_per_step:
-            raise ValueError(f"this server advances {self.ticks_per_step} ticks per step, not {ticks}")
+    def step(self, commands: list[Command]) -> Observation:
         if self._last is not None and self._last.done:
             return self._last
         if self._env is None:

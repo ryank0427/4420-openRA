@@ -37,22 +37,22 @@ def run_episode(
     codec: Codec,
     *,
     max_steps: int,
-    ticks_per_step: int,
     on_step: OnStep | None = None,
+    seed: int | None = None,
 ) -> EpisodeSummary:
-    """episodes are currently 1 battle"""
+    """episodes last 1 battle"""
     started = time.monotonic()
     agent.reset()
     agent.start_battle(scenario)
     memory = agent.make_memory()
-    observation = client.reset(scenario)
+    observation = client.reset(scenario, seed=seed)
     steps = 0
     while not observation.done and steps < max_steps:
         memory.update(observation)
         action = agent.act(observation, memory)
         commands = codec.to_commands(action, observation)
         before = observation
-        observation = client.step(commands, ticks_per_step)
+        observation = client.step(commands)
         steps += 1
         if on_step is not None:
             on_step(steps, before, commands, observation)

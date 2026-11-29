@@ -7,18 +7,21 @@ fingerprint is hashed from suite settings and Scenarios to verify agents are com
 
 import hashlib
 import json
-from collections.abc import Iterable
-from dataclasses import dataclass
+import zlib
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import yaml
 
+from openra_agent.battle.env import BattleSummary
+from openra_agent.battle.parallel import BattleJob, JobResult, MakeAgent, MakeClient, live_client, play_many
 from openra_agent.battle.presets import SUFFIXES, PresetError, load_preset, preset_data, save_preset
-from openra_agent.battle.scenario import Scenario
+from openra_agent.battle.rewards import RewardWeights
+from openra_agent.battle.scenario import Scenario, control_text
 from openra_agent.battle.validate import NAME_PATTERN, WINDOWS_DEVICES, problems
 from openra_agent.core.config import CONFIG_DIR
-from openra_agent.core.interfaces import Agent
-from openra_agent.core.runner import EpisodeSummary
+from openra_agent.core.types import StepSettings, step_problems
 
 SUITES_DIR = CONFIG_DIR / "suites"
 INDEX = "suite.yaml"  # location of suite settings
@@ -37,6 +40,7 @@ class SuiteError(ValueError):
 @dataclass(frozen=True)
 class Suite:
     """a number of Scenarios in a given order and the settings used to run them"""
+
     name: str
     scenarios: tuple[Scenario, ...]
     max_steps: int
@@ -45,6 +49,10 @@ class Suite:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "scenarios", tuple(self.scenarios))
+
+    @property
+    def settings(self) -> StepSettings:
+        return StepSettings(self.max_steps, self.ticks_per_step)
 
     @property
     def fingerprint(self) -> str:
@@ -76,10 +84,7 @@ def suite_problems(suite: Suite) -> list[str]:
     found = _name_problems(suite.name)
     if not isinstance(suite.description, str):
         found.append(f"the description must be text, not {suite.description!r}")
-    for key in ("max_steps", "ticks_per_step"):
-        value = getattr(suite, key)
-        if not (_whole(value) and value >= 1):
-            found.append(f"{key} must be a whole number of at least 1, not {value!r}")
+    found += step_problems(suite.max_steps, suite.ticks_per_step)
     if not suite.scenarios:
         found.append("a suite needs at least one scenario")
     seen: dict[str, str] = {}
@@ -186,8 +191,98 @@ def load_suite(name_or_path: str | Path) -> Suite:
     return suite
 
 
-def play_suite(agent: Agent, suite: Suite, repeats: int) -> list[EpisodeSummary]:
-    raise NotImplementedError("Not built yet")
+@dataclass(frozen=True)
+class SuiteResult:
+    suite: str
+    fingerprint: str
+    scenario: str
+    repeat: int
+    seed: int
+    agent: str
+    tags: dict[str, str]
+    summary: BattleSummary | None
+    error: str | None = None
+
+    def to_dict(self) -> dict:
+        data = asdict(self)
+        data["summary"] = self.summary.to_dict() if self.summary is not None else None
+        return data
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "SuiteResult":
+        summary = data["summary"]
+        return cls(**{**data, "summary": BattleSummary(**summary) if summary is not None else None})
+
+
+def battle_tags(scenario: Scenario) -> dict[str, str]:
+    return {
+        "fog": "fog" if scenario.fog else "clear",
+        "enemy": control_text(scenario.enemy_control, scenario.bot),
+        "terrain": "terrain" if scenario.trees or scenario.water else "open",
+        "size": f"{len(scenario.own)}v{len(scenario.enemy)}",
+    }
+
+
+def battle_seed(fingerprint: str, scenario: str, repeat: int) -> int:
+    return zlib.crc32(f"{fingerprint}/{scenario}/{repeat}".encode()) & 0x7FFFFFFF
+
+
+def play_suite(
+    suite: Suite,
+    make_agent: MakeAgent,
+    repeats: int, # number of times each scenario is played
+    *,
+    agent: str,
+    urls: Sequence[str],
+    weights: RewardWeights | None = None,
+    make_client: MakeClient = live_client,
+    processes: bool = True,
+    on_result: Callable[[SuiteResult], None] | None = None,
+) -> list[SuiteResult]:
+    validate_suite(suite)
+    if not (_whole(repeats) and repeats >= 1):
+        raise ValueError(f"repeats must be a whole number of at least 1, not {repeats!r}")
+    fingerprint = suite.fingerprint
+    plays = [(scenario, repeat) for repeat in range(repeats) for scenario in suite.scenarios]
+    tags = {scenario.name: battle_tags(scenario) for scenario in suite.scenarios}
+
+    def result(played: JobResult) -> SuiteResult:
+        scenario, repeat = plays[played.index]
+        return SuiteResult(
+            suite.name,
+            fingerprint,
+            scenario.name,
+            repeat,
+            played.job.seed,
+            agent,
+            tags[scenario.name],
+            played.summary,
+            played.error,
+        )
+
+    played = play_many(
+        urls,
+        [BattleJob(scenario, battle_seed(fingerprint, scenario.name, repeat)) for scenario, repeat in plays],
+        make_agent,
+        settings=suite.settings,
+        weights=weights,
+        make_client=make_client,
+        processes=processes,
+        on_result=None if on_result is None else (lambda one: on_result(result(one))),
+    )
+    return [result(one) for one in played]
+
+
+def save_results(results: Iterable[SuiteResult], path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps(result.to_dict(), sort_keys=True) + "\n" for result in results]
+    path.write_text("".join(lines), encoding="utf-8", newline="\n")
+    return path
+
+
+def load_results(path: Path) -> list[SuiteResult]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [SuiteResult.from_dict(json.loads(line)) for line in lines if line.strip()]
 
 
 def _scenarios(folder: Path, listed: object) -> tuple[list[Scenario], list[str]]:

@@ -71,14 +71,14 @@ def test_a_unit_walks_across_generated_terrain(seed):
         rifle = client.first.own_units[0]
         cells = [(rifle.cell_x, rifle.cell_y)]
         observation = client.step(
-            [Command(Verb.MOVE, rifle.actor_id, target_x=TARGET[0], target_y=TARGET[1])], 10
+            [Command(Verb.MOVE, rifle.actor_id, target_x=TARGET[0], target_y=TARGET[1])]
         )
         for _ in range(300):
             unit = observation.own_units[0]
             cells.append((unit.cell_x, unit.cell_y))
             if cells[-1] == TARGET:
                 break
-            observation = client.step([], 10)
+            observation = client.step([])
     assert not set(cells) & blocked, sorted(set(cells) & blocked)
     assert cells[-1] == TARGET, cells[-10:]
 
@@ -112,5 +112,5 @@ def test_a_battle_on_generated_terrain_ends(seed):
         for _ in range(1500):
             if observation.done:
                 break
-            observation = client.step(list(agent.act(observation, Memory()).commands), 10)
+            observation = client.step(list(agent.act(observation, Memory()).commands))
     assert observation.done and observation.result is not None, (observation.tick, len(observation.own_units))
