@@ -6,7 +6,6 @@ names of types of units match openRA
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
-
 UNIT_TYPES: tuple[str, ...] = (
     "e1",
     "e2",
@@ -32,6 +31,19 @@ UNIT_TYPES: tuple[str, ...] = (
     "harv",
     "mcv",
 )
+
+INFANTRY: tuple[str, ...] = (
+    "e1",
+    "e2",
+    "e3",
+    "e4",
+    "e6",
+    "e7",
+    "dog",
+    "medi",
+    "spy",
+    "shok",
+)  # the rest are vehicles
 
 # unit type: build cost
 COSTS: Mapping[str, int] = MappingProxyType(

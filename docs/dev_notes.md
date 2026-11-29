@@ -37,6 +37,13 @@
 ## SmolVLA ( through LeRobot)
 - uv sync --locked --extra cuda --extra vla
   - only currently set up for windows pc
+- uv run --no-sync oa export data/runs/<record run> [more runs] --name NAME
+  - turns recorded runs into a LeRobot dataset in data/datasets/NAME/
+- uv run --no-sync oa train --dataset NAME --batch-size 16 --precision bf16
+  - fine-tunes SmolVLA into data/train/; --steps (30000) and --save-every (5000) set its length
+  - batch size, workers and precision default to the vla settings in config
+- uv run --no-sync oa vla-check --checkpoint <run>/lerobot/checkpoints/<step>/pretrained_model --dataset holdout
+  - how often a checkpoint's actions match the labels of battles it didn't train on
 
 ## OpenVLA
 - uv sync --directory cluster/openvla --locked

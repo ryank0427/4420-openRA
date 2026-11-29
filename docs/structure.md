@@ -49,9 +49,15 @@ This is a navigational aid to track the utility/role of each file and directory 
 - serialize.py: turns battle related data into json and back
 - stats.py: summarizes recorded runs to ensure quality data before training
 
+### policies/: the VLA's dataset, training and checks; the only folder that imports LeRobot
+- export.py: turns recorded runs into a LeRobot dataset, one frame per squad step
+- train.py: fine-tunes SmolVLA on a dataset with lerobot-train, with fixes for Windows
+- check.py: evaluate how often a trained model's actions match the teacher's labels on battles it didn't train on
+
 ### render/: converts game state into format for VLA inputs
-- state_vector.py: converts Observation into a representative vector
-- views.py: converts Observation into a representative image
+- inputs.py: squad_inputs gives the state vector, both images and the instruction for a squad's view
+- state_vector.py: converts a squad's view into 32 numbers
+- views.py: draws a squad's view as an image of the whole map or of the area around the squad
 
 ### server/: builds and runs game servers
 - build.py: builds server image and applies patches

@@ -109,6 +109,55 @@ def build_parser() -> argparse.ArgumentParser:
         help="play on this server instead of a pool; repeat for more workers",
     )
 
+    export = commands.add_parser(
+        "export",
+        parents=[config_options],
+        help="turn recorded runs into a LeRobot dataset in data/datasets/ (needs the vla extra)",
+    )
+    export.add_argument("runs", nargs="+", help="run folders from `oa record`")
+    export.add_argument("--name", required=True, help="the dataset's name, its folder in data/datasets/")
+    export.add_argument(
+        "--workers",
+        type=int,
+        default=8,
+        help="processes exporting shards of the battles in parallel (default: 8)",
+    )
+
+    train = commands.add_parser(
+        "train",
+        parents=[config_options],
+        help="fine-tune SmolVLA on an exported dataset, into data/train/ (needs the cuda and vla extras)",
+    )
+    train.add_argument("--dataset", required=True, help="a dataset in data/datasets/ from `oa export`")
+    train.add_argument("--steps", type=int, default=30_000, help="training steps (default: 30000)")
+    train.add_argument(
+        "--save-every", type=int, default=5_000, help="steps between checkpoints (default: 5000)"
+    )
+    train.add_argument("--batch-size", type=int, default=None, help="default: vla.batch_size")
+    train.add_argument(
+        "--num-workers", type=int, default=None, help="data loader workers; default: vla.num_workers"
+    )
+    train.add_argument("--precision", default=None, help="bf16, fp16 or fp32; default: vla.precision")
+    train.add_argument("--device", default=None, help="default: vla.device")
+    train.add_argument("--name", default=None, help="the run's name in data/train/ (default: the dataset's)")
+    train.add_argument(
+        "--chunk-size",
+        type=int,
+        default=50,
+        help="actions predicted per decision; only the first is played (default: 50)",
+    )
+
+    vla_check = commands.add_parser(
+        "vla-check",
+        parents=[config_options],
+        help="how often a checkpoint's actions match the labels of a dataset it didn't train on",
+    )
+    vla_check.add_argument("--checkpoint", required=True, help="a pretrained_model folder from `oa train`")
+    vla_check.add_argument("--dataset", required=True, help="a dataset in data/datasets/, e.g. holdout")
+    vla_check.add_argument(
+        "--frames", type=int, default=1000, help="frames to check, spread evenly (default: 1000)"
+    )
+
     stats = commands.add_parser("stats", help="summarize and check one or more recorded runs")
     stats.add_argument("runs", nargs="+", help="run folders from `oa record`")
 
@@ -190,6 +239,12 @@ def main(argv: list[str] | None = None) -> int:
         return _eval(config, args)
     elif args.command == "record":
         return _record(config, args)
+    elif args.command == "export":
+        return _export(config, [Path(run) for run in args.runs], args.name, args.workers)
+    elif args.command == "train":
+        return _train(config, args)
+    elif args.command == "vla-check":
+        return _vla_check(config, Path(args.checkpoint), args.dataset, args.frames)
     elif args.command == "server" and args.server_command == "build":
         return _server_build(config, args.push, args.platform)
     elif args.command == "server":
@@ -359,6 +414,104 @@ def _record(config: Config, args: argparse.Namespace) -> int:
     print()
     code = _stats([folder])
     return code or (1 if check_run(folder) else 0)
+
+
+def dataset_root(config: Config, name: str) -> Path:
+    return config.path("paths.data") / "datasets" / name
+
+
+def _export(config: Config, runs: list[Path], name: str, workers: int = 8) -> int:
+    import time
+
+    try:
+        from openra_agent.policies.export import export
+    except ImportError as error:
+        print(
+            f"error: {error}; export needs the vla extra (uv sync --extra cuda --extra vla)", file=sys.stderr
+        )
+        return 1
+    root = dataset_root(config, name)
+    print(f"exporting {', '.join(run.name for run in runs)} to {root}")
+    started = time.monotonic()
+
+    def progress(battles: int) -> None:
+        if workers > 1 or battles % 100 == 0:
+            print(f"  {battles} battles, {time.monotonic() - started:.0f} s", flush=True)
+
+    try:
+        notes = export(runs, root, name, on_battle=progress, workers=workers)
+    except (FileExistsError, FileNotFoundError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print(f"stopped: {root} is incomplete; delete it before exporting again", file=sys.stderr)
+        return 130
+    print(
+        f"{notes['battles']} battles, {notes['episodes']} episodes, {notes['frames']} frames "
+        f"in {time.monotonic() - started:.0f} s; formats {notes['formats']}"
+    )
+    return 0
+
+
+def _train(config: Config, args: argparse.Namespace) -> int:
+    from datetime import UTC, datetime
+
+    from openra_agent.policies.train import TrainSettings, train
+    from openra_agent.render.inputs import input_formats
+
+    root = dataset_root(config, args.dataset)
+    if not (root / "export.json").is_file():
+        print(
+            f"error: no exported dataset {args.dataset} in {root.parent}; make one with `oa export`",
+            file=sys.stderr,
+        )
+        return 1
+    settings = TrainSettings(
+        steps=args.steps,
+        batch_size=args.batch_size if args.batch_size is not None else config.get("vla.batch_size"),
+        save_every=min(args.save_every, args.steps),
+        num_workers=args.num_workers if args.num_workers is not None else config.get("vla.num_workers"),
+        device=args.device or config.get("vla.device"),
+        precision=args.precision or config.get("vla.precision"),
+        chunk_size=args.chunk_size,
+    )
+    found = settings.problems()
+    if found:
+        print("error: " + "; ".join(found), file=sys.stderr)
+        return 1
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    folder = config.path("paths.data") / "train" / f"{stamp}_{args.name or args.dataset}"
+    print(f"training on {args.dataset}: {settings}")
+    print(f"run: {folder}")
+    try:
+        summary = train(folder, root, settings, collect_meta(config, input_formats()), on_line=print)
+    except (RuntimeError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print(f"stopped: checkpoints saved so far are in {folder}", file=sys.stderr)
+        return 130
+    print(
+        f"done: {summary['seconds_per_step']} s per step, loss {summary['loss_first_last']}, "
+        f"peak {summary['peak_gpu_gb']} GB; checkpoints: {len(summary['checkpoints'])}"
+    )
+    return 0
+
+
+def _vla_check(config: Config, checkpoint: Path, dataset: str, frames: int) -> int:
+    from openra_agent.policies.check import check
+
+    root = dataset_root(config, dataset)
+    if not (root / "export.json").is_file():
+        print(f"error: no exported dataset {dataset} in {root.parent}", file=sys.stderr)
+        return 1
+    if not checkpoint.is_dir():
+        print(f"error: no checkpoint at {checkpoint}", file=sys.stderr)
+        return 1
+    print(f"checking {checkpoint} on {frames} frames of {dataset}")
+    result = check(checkpoint, root, frames, config.get("vla.device"), config.get("vla.precision"))
+    print(result.text())
+    return 0
 
 
 def _stats(folders: list[Path]) -> int:
