@@ -13,7 +13,7 @@ from openra_agent.battle.scenario import Scenario
 from openra_agent.battle.terrain import Terrain
 from openra_agent.core.interfaces import Agent, CommandsAction, LayerAction, Memory
 from openra_agent.core.types import Command, Observation
-from openra_agent.squads.action import LabelledAction, SquadAction, SquadCodec
+from openra_agent.squads.action import ALL_UNITS, LabelledAction, SquadAction, SquadCodec, SquadVerb, to_cell
 from openra_agent.squads.objectives import DEFAULT_OBJECTIVE, Objective
 from openra_agent.squads.observation import RememberedEnemy, SquadObservation
 from openra_agent.squads.tracker import FORGET_AFTER, NewUnitRule, SquadTracker, join_nearest_squad
@@ -52,6 +52,7 @@ class SquadMemory(Memory):
         self.objectives: dict[int, Objective] = (
             {squad: scenario.objective_for(squad) for squad in scenario.squads()} if scenario else {}
         )
+        self.sent: dict[int, SquadAction] = {}  # each squad's last order sent, for skip_repeats
 
     def set_objective(self, squad: int, objective: Objective) -> None:
         if squad not in self.tracker.squads():
@@ -69,6 +70,9 @@ class SquadMemory(Memory):
         for squad in list(self.objectives):
             if squad not in squads:
                 del self.objectives[squad]
+        for squad in list(self.sent):
+            if squad not in squads:
+                del self.sent[squad]
         self.views = {
             squad: squad_view(
                 self.tracker,
@@ -92,11 +96,13 @@ class SquadManager(Agent):
         new_unit_rule: NewUnitRule = join_nearest_squad,
         forget_after: int = FORGET_AFTER,
         on_squad_action: OnSquadAction | None = None,
+        skip_repeats: bool = False,
     ) -> None:
         self.agent = agent  # the one policy every squad uses
         self.new_unit_rule = new_unit_rule
         self.forget_after = forget_after
         self.on_squad_action = on_squad_action
+        self.skip_repeats = skip_repeats
         self.codec = SquadCodec()
         self.dropped: list[tuple[int, Command]] = []  # (squad, command) dropped this battle
         self._scenario: Scenario | None = None
@@ -127,6 +133,12 @@ class SquadManager(Agent):
                 (chosen.action, chosen.label) if isinstance(chosen, LabelledAction) else (chosen, chosen)
             )
             kept = self._squad_commands(squad, view, action)
+            if self.skip_repeats and isinstance(action, SquadAction) and action.verb is not SquadVerb.NO_OP:
+                last = memory.sent.get(squad)
+                if last is not None and same_order(last, action, view) and not _any_idle(action, view):
+                    kept = []
+                else:
+                    memory.sent[squad] = action
             if self.on_squad_action is not None:
                 self.on_squad_action(SquadStep(squad, view, action, label, tuple(kept)))
             commands += kept
@@ -189,6 +201,28 @@ def squad_view(
         objective=objective,
         terrain=terrain if terrain is not None else Terrain(),
     )
+
+
+def same_order(first: SquadAction, second: SquadAction, view: SquadObservation) -> bool:
+    """the same verb, unit and target, and for MOVE and ATTACK_MOVE the same cell on this map"""
+    if (first.verb, first.unit, first.target) != (second.verb, second.unit, second.target):
+        return False
+    if first.verb not in (SquadVerb.MOVE, SquadVerb.ATTACK_MOVE):
+        return True
+    width, height = view.map_width, view.map_height
+    return (to_cell(first.x, width), to_cell(first.y, height)) == (
+        to_cell(second.x, width),
+        to_cell(second.y, height),
+    )
+
+
+def _any_idle(action: SquadAction, view: SquadObservation) -> bool:
+    if action.unit == ALL_UNITS:
+        ordered = [unit for unit in view.own_slots if unit is not None]
+    else:
+        chosen = view.own_slots[action.unit] if action.unit < len(view.own_slots) else None
+        ordered = [chosen] if chosen is not None else []
+    return any(unit.is_idle for unit in ordered)
 
 
 def _remembered(tracker: SquadTracker, actor_id: int) -> RememberedEnemy | None:

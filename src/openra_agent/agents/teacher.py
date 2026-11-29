@@ -24,10 +24,12 @@ Point = tuple[float, float]
 
 HURT = 0.0  # pulls back units below this hp % - any amount above 0 decreased win rate
 PULL_BACK = 4  # how far a unit pulls back when hurt
-LINGER = 3  # waits in place this many steps when enemy leaves sight before chasing 
-            # - fixed focus fire starting and stopping repeatedly on fog edge
-REGROUP = 4  # while searching, the squad's units moves towards their center when more than this many tiles apart
-             # - fixed squad being spread out and picked off 1 by 1 after finding enemy during search
+LINGER = 3  # waits in place this many steps when enemy leaves sight before chasing
+# - fixed focus fire starting and stopping repeatedly on fog edge
+REGROUP = (
+    4  # while searching, the squad's units moves towards their center when more than this many tiles apart
+)
+# - fixed squad being spread out and picked off 1 by 1 after finding enemy during search
 ARRIVED = 3  # distance from squad center to search location to be considered at location
 CHECKED = 2  # distance from enemies last remembered location before deciding it has left
 STALLED = (
@@ -123,12 +125,24 @@ class TeacherMemory(Memory):
 
 
 class Teacher(Agent):
-    def __init__(self, noise: float = 0.0, seed: int = 0, settings: TeacherSettings | None = None) -> None:
+    """
+    standing_labels: when it plays NO_OP while a squad order stands, the label is that order, since a VLA can't see
+    which order stands; play the labels through SquadManager(skip_repeats=True) so standing orders aren't re-sent
+    """
+
+    def __init__(
+        self,
+        noise: float = 0.0,
+        seed: int = 0,
+        settings: TeacherSettings | None = None,
+        standing_labels: bool = True,
+    ) -> None:
         if not (isinstance(noise, int | float) and not isinstance(noise, bool) and 0 <= noise <= 1):
             raise ValueError(f"noise must be a share of steps, 0 to 1, not {noise!r}")
         self.noise = noise
         self.seed = seed
         self.settings = settings or TeacherSettings()
+        self.standing_labels = standing_labels
         self.rng = random.Random(seed)
 
     def start_battle(self, scenario: Scenario) -> None:
@@ -147,10 +161,34 @@ class Teacher(Agent):
                 f"Teacher plays one squad's SquadObservation, not {type(state).__name__}: wrap it in SquadManager"
             )
         clean = decide(state, memory)
+        label = clean
+        has_units = any(unit is not None for unit in state.own_slots)
+        if self.standing_labels and clean == NO_OP and memory.order is not None and has_units:
+            label = memory.order
         if self.noise > 0 and self.rng.random() < self.noise:
             memory.order = None
-            return LabelledAction(random_action(self.rng, state), clean)
-        return clean
+            return LabelledAction(random_action(self.rng, state), label)
+        return clean if label is clean else LabelledAction(clean, label)
+
+
+class LabelPlayer(Agent):
+    """imitates another agent by playing its labels"""
+
+    def __init__(self, agent: Agent) -> None:
+        self.agent = agent
+
+    def reset(self) -> None:
+        self.agent.reset()
+
+    def start_battle(self, scenario: Scenario) -> None:
+        self.agent.start_battle(scenario)
+
+    def make_memory(self) -> Memory:
+        return self.agent.make_memory()
+
+    def act(self, state: Observation, memory: Memory) -> LayerAction:
+        chosen = self.agent.act(state, memory)
+        return chosen.label if isinstance(chosen, LabelledAction) else chosen
 
 
 def decide(state: SquadObservation, memory: TeacherMemory) -> SquadAction:

@@ -1,6 +1,8 @@
 import argparse
+import functools
 import logging
 import sys
+import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -12,6 +14,7 @@ from openra_agent.battle.examples import small_battle
 from openra_agent.battle.scenario import EnemyControl
 from openra_agent.core.config import CONFIG_DIR, Config, ConfigError, load_config
 from openra_agent.core.provenance import collect_meta
+from openra_agent.eval.mixes import TRAINING_SEEDS
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -75,6 +78,40 @@ def build_parser() -> argparse.ArgumentParser:
         help="play on this server instead of a pool; repeat for more workers",
     )
 
+    record = commands.add_parser(
+        "record",
+        parents=[config_options],
+        help="record an agent playing battles from the training mix, on a running pool, as training data",
+    )
+    record.add_argument("--agent", choices=AGENT_NAMES, required=True, help="who plays our side")
+    record.add_argument(
+        "--each", type=int, required=True, help="battles of each fog x enemy combination, so 4x this in all"
+    )
+    record.add_argument(
+        "--first-seed",
+        type=int,
+        default=TRAINING_SEEDS,
+        help=f"the mix's first seed, at least {TRAINING_SEEDS} so no battle is in a suite (default: {TRAINING_SEEDS})",
+    )
+    record.add_argument(
+        "--noise",
+        type=float,
+        default=0.0,
+        help="share of steps the teacher plays a random action (default: 0)",
+    )
+    record.add_argument("--seed", type=int, default=0, help="the agent's own seed")
+    record.add_argument("--name", default=None, help="the run's name in data/runs/ (default: from the agent)")
+    record.add_argument("--pool", default="main", help="the running pool to play on (default: main)")
+    record.add_argument(
+        "--url",
+        action="append",
+        default=[],
+        help="play on this server instead of a pool; repeat for more workers",
+    )
+
+    stats = commands.add_parser("stats", help="summarize and check one or more recorded runs")
+    stats.add_argument("runs", nargs="+", help="run folders from `oa record`")
+
     compare = commands.add_parser(
         "compare", help="compare two agents' results on the same suite, overall, battle by battle, and by tag"
     )
@@ -130,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
         return stop_everything(args.dry_run)
     if args.command == "compare":
         return _compare(args.baseline, args.candidate)
+    if args.command == "stats":
+        return _stats([Path(run) for run in args.runs])
     try:
         files = [CONFIG_DIR / "smoke.yaml", *args.config] if args.command == "smoke" else args.config
         config = load_config(files, args.set)
@@ -149,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
         return _battle(config, args)
     elif args.command == "eval":
         return _eval(config, args)
+    elif args.command == "record":
+        return _record(config, args)
     elif args.command == "server" and args.server_command == "build":
         return _server_build(config, args.push, args.platform)
     elif args.command == "server":
@@ -241,6 +282,99 @@ def _eval(config: Config, args: argparse.Namespace) -> int:
     run.save_run(results, folder)
     print(stats_text(agent_stats(results)))
     return 0
+
+
+def _record(config: Config, args: argparse.Namespace) -> int:
+    from openra_agent.battle import parallel
+    from openra_agent.battle.parallel import BattleJob
+    from openra_agent.core.types import StepSettings
+    from openra_agent.eval.mixes import mix
+    from openra_agent.record.recorder import check_run, new_recording, record_many
+
+    _setup_logging()
+    if args.each < 1:
+        print(f"error: --each must be at least 1, not {args.each}", file=sys.stderr)
+        return 1
+    if args.first_seed < TRAINING_SEEDS:
+        print(
+            f"error: --first-seed must be at least {TRAINING_SEEDS}, so no battle is in a suite",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        make = functools.partial(make_agent, args.agent, args.seed, args.noise)
+        make()
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    if args.url:
+        urls, server_pool = list(args.url), None
+    else:
+        found = _pool_urls(config, args.pool)
+        if isinstance(found, str):
+            print(f"error: {found}", file=sys.stderr)
+            return 1
+        urls, server_pool = found
+    scenarios = mix(args.each, args.first_seed)
+    jobs = [
+        BattleJob(scenario, seed=zlib.crc32(f"record/{scenario.name}".encode()) & 0x7FFFFFFF)
+        for scenario in scenarios
+    ]
+    settings = StepSettings.from_config(
+        load_config(local=False)
+    )  # the suites' step settings, on every machine
+    label = f"{args.agent}(noise={args.noise})" if args.noise else args.agent
+    name = args.name or (f"{args.agent}_noise{args.noise}" if args.noise else args.agent)
+    folder = new_recording(config, name, server_pool)
+    last = max(int(scenario.name.removeprefix("gen_")) for scenario in scenarios)
+    print(f"{label} records {len(jobs)} battles (seeds {args.first_seed}-{last}) on {len(urls)} workers")
+    print(f"recording: {folder}")
+    done: list = []
+
+    def report(result) -> None:
+        done.append(result)
+        outcome = (
+            f"{result.summary.outcome} in {result.summary.steps} steps" if result.summary else result.error
+        )
+        print(f"[{len(done)}/{len(jobs)}] {result.job.scenario.name}: {outcome}", flush=True)
+
+    try:
+        record_many(
+            folder,
+            jobs,
+            make,
+            agent=label,
+            urls=urls,
+            settings=settings,
+            make_client=parallel.live_client,
+            processes=len(urls) > 1,
+            on_result=report,
+        )
+    except (RuntimeError, ValueError, OSError, TypeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print(f"stopped: the {len(done)} battles finished so far stay recorded in {folder}", file=sys.stderr)
+        return 130
+    print()
+    code = _stats([folder])
+    return code or (1 if check_run(folder) else 0)
+
+
+def _stats(folders: list[Path]) -> int:
+    from openra_agent.record.recorder import check_run
+    from openra_agent.record.stats import battle_stats
+
+    try:
+        print(battle_stats(folders).text())
+        problems = [f"{folder.name}: {problem}" for folder in folders for problem in check_run(folder)]
+    except (FileNotFoundError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print("check: " + ("every stored action decodes to the action played" if not problems else ""))
+    for problem in problems:
+        print(f"  {problem}")
+    return 1 if problems else 0
 
 
 def _pool_urls(config: Config, name: str) -> tuple[list[str], dict] | str:

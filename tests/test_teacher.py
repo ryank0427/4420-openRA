@@ -70,8 +70,9 @@ RULES = TeacherSettings(hurt=0.35, linger=0, regroup=0)  # each rule on its own:
 class Squad:
     """a teacher and its memory, stepped one view at a time as the manager would"""
 
-    def __init__(self, noise: float = 0.0, settings: TeacherSettings = RULES) -> None:
-        self.teacher = Teacher(noise=noise, settings=settings)
+    def __init__(self, noise: float = 0.0, settings: TeacherSettings = RULES, standing_labels=False) -> None:
+        """standing labels off: tests of what the teacher plays see a NO_OP as a NO_OP"""
+        self.teacher = Teacher(noise=noise, settings=settings, standing_labels=standing_labels)
         self.memory = self.teacher.make_memory()
 
     def step(self, state: SquadObservation):
@@ -295,9 +296,51 @@ def test_noise_is_the_share_of_steps_and_repeats_for_the_same_battle():
         )
         return [step.action is not step.label for step in steps]
 
-    first, again = labels(Teacher(noise=0.3, seed=5)), labels(Teacher(noise=0.3, seed=5))
+    def noisy(noise=0.3):
+        return Teacher(
+            noise=noise, seed=5, standing_labels=False
+        )  # so only noise makes action and label differ
+
+    first, again = labels(noisy()), labels(noisy())
     assert first == again and 0.1 < sum(first) / len(first) < 0.5
-    assert not any(labels(Teacher()))
+    assert not any(labels(noisy(0.0)))
+
+
+# ---- standing-order labels (C19)
+
+
+def test_a_no_op_while_an_order_stands_is_labelled_with_that_order():
+    team = Squad(standing_labels=True)
+    enemy = [unit(20, 12, 10)]
+    first = team.step(view(squad((10, 10), (10, 12)), enemy))
+    assert first == SquadAction(SquadVerb.ATTACK, ALL_UNITS, target=0)  # sent: action and label are the same
+    held = team.step(view(squad((10, 10), (10, 12)), enemy))
+    assert held == LabelledAction(NO_OP, first)  # nothing is sent, but the label says what stands
+
+
+def test_while_lingering_the_label_is_the_order_still_standing():
+    team = Squad(settings=TeacherSettings(hurt=0.35, linger=3, regroup=0), standing_labels=True)
+    first = team.step(view(squad((10, 10)), [unit(20, 12, 10)]))
+    lingering = team.step(view(squad((10, 10)), remembered=[(0, unit(20, 12, 10), 1)]))
+    assert lingering == LabelledAction(NO_OP, first)
+
+
+def test_noise_labels_a_held_order_with_the_order():
+    team = Squad(standing_labels=True)
+    enemy = [unit(20, 12, 10)]
+    first = team.step(view(squad((10, 10)), enemy))
+    team.teacher.noise = 1.0
+    played = team.step(view(squad((10, 10)), enemy))
+    assert isinstance(played, LabelledAction) and played.label == first
+
+
+def test_with_no_units_or_no_order_standing_the_label_is_a_no_op():
+    assert Squad(standing_labels=True).step(view()) == NO_OP
+    team = Squad(standing_labels=True)
+    team.memory.update(view(squad((10, 10))))
+    team.memory.order = None
+    team.step(view(squad((10, 10)), [unit(20, 12, 10)]))  # an order is sent
+    assert team.step(view()) == NO_OP  # the squad is gone: nothing to hold
 
 
 @pytest.mark.parametrize("noise", [-0.1, 1.5, True, "0.2"])
@@ -363,7 +406,7 @@ def test_by_default_a_hurt_unit_isnt_pulled_back():
 
 def test_settings_reach_the_teachers_decisions():
     team = Squad()
-    team.teacher = Teacher(settings=TeacherSettings(hurt=0.5))
+    team.teacher = Teacher(settings=TeacherSettings(hurt=0.5), standing_labels=False)
     team.memory = team.teacher.make_memory()
     enemy = [unit(20, 14, 10)]
     team.step(view(squad((10, 10)), enemy))
@@ -374,7 +417,7 @@ def test_settings_reach_the_teachers_decisions():
 def test_the_focus_rule_picks_the_target(focus, target):
     tank, rifle, near = unit(20, 13, 10, 0.3, unit_type="1tnk"), unit(21, 14, 10, 0.5), unit(22, 11, 10, 0.9)
     team = Squad()
-    team.teacher = Teacher(settings=TeacherSettings(focus=focus))
+    team.teacher = Teacher(settings=TeacherSettings(focus=focus), standing_labels=False)
     team.memory = team.teacher.make_memory()
     assert team.step(view(squad((10, 10)), [tank, rifle, near])).target == target
 
@@ -396,7 +439,7 @@ def test_bad_settings_are_refused(changes, problem):
 
 def test_engaging_by_attack_move_heads_for_the_focus_and_resends_only_for_a_new_one():
     team = Squad()
-    team.teacher = Teacher(settings=TeacherSettings(engage="attack_move"))
+    team.teacher = Teacher(settings=TeacherSettings(engage="attack_move"), standing_labels=False)
     team.memory = team.teacher.make_memory()
     first = team.step(view(squad((10, 10)), [unit(20, 13, 10)]))
     assert first.verb is SquadVerb.ATTACK_MOVE and first.unit == ALL_UNITS and cell_of(first) == (13, 10)
@@ -409,7 +452,7 @@ def test_engaging_by_attack_move_heads_for_the_focus_and_resends_only_for_a_new_
 
 def lingering(steps: int) -> Squad:
     team = Squad()
-    team.teacher = Teacher(settings=TeacherSettings(linger=steps))
+    team.teacher = Teacher(settings=TeacherSettings(linger=steps), standing_labels=False)
     team.memory = team.teacher.make_memory()
     return team
 
@@ -430,7 +473,7 @@ def test_lingering_stops_once_every_unit_is_idle():
 
 def test_with_regroup_a_spread_squad_gathers_at_a_fixed_point_before_searching_on():
     team = Squad()
-    team.teacher = Teacher(settings=TeacherSettings(regroup=4))
+    team.teacher = Teacher(settings=TeacherSettings(regroup=4), standing_labels=False)
     team.memory = team.teacher.make_memory()
     objective = Objective(ObjectiveKind.ATTACK, 30, 20)
     assert cell_of(team.step(view(squad((10, 10), (11, 10)), objective=objective))) == (30, 20)  # together

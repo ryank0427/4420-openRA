@@ -434,3 +434,73 @@ def test_squads_views_hold_only_their_own_units():
         0: [1, 3],
         1: [2, 4, 5],
     }
+
+
+# ---- skipping repeated orders (C19)
+
+
+class Script(Agent):
+    """plays the given actions one per step"""
+
+    def __init__(self, *actions: LayerAction) -> None:
+        self.actions = list(actions)
+
+    def act(self, state: Observation, memory: Memory) -> LayerAction:
+        return self.actions.pop(0)
+
+
+def busy(actor_id: int, x: int = 5, y: int = 5, idle: bool = False) -> Unit:
+    return Unit(actor_id, "e1", x, y, 1.0, 5.0, idle)
+
+
+def sent(agent: Agent, steps: list[list[Unit]], skip_repeats: bool = True) -> list[tuple[Command, ...]]:
+    """the commands each step sends, with our units in squad 0 and an enemy in sight"""
+    manager = SquadManager(agent, skip_repeats=skip_repeats)
+    manager.reset()
+    manager.start_battle(scenario([0] * len(steps[0])))
+    memory = manager.make_memory()
+    out = []
+    for own in steps:
+        state = observe(own, [unit(20, 12, 4)])
+        memory.update(state)
+        out.append(manager.act(state, memory).commands)
+    return out
+
+
+ATTACK = SquadAction(SquadVerb.ATTACK, target=0)
+
+
+def test_with_skip_repeats_a_standing_order_is_sent_once():
+    steps = [[busy(1, 3, 1), busy(2, 3, 2)]] * 3
+    assert [len(c) for c in sent(Script(ATTACK, ATTACK, ATTACK), steps)] == [2, 0, 0]
+    assert [len(c) for c in sent(Script(ATTACK, ATTACK, ATTACK), steps, skip_repeats=False)] == [2, 2, 2]
+
+
+def test_an_idle_unit_gets_the_standing_order_again():
+    steps = [[busy(1, 3, 1), busy(2, 3, 2)], [busy(1, 3, 1), busy(2, 3, 2, idle=True)]]
+    assert [len(c) for c in sent(Script(ATTACK, ATTACK), steps)] == [2, 2]
+    one = SquadAction(SquadVerb.ATTACK, unit=0, target=0)
+    assert [len(c) for c in sent(Script(one, one), steps)] == [1, 0]  # slot 1's idle unit isn't ordered
+
+
+def test_a_move_to_another_cell_is_a_new_order_but_a_tiny_change_isnt():
+    steps = [[busy(1, 3, 1)]] * 3
+    move = SquadAction(SquadVerb.MOVE, x=0.5, y=0.5)
+    nudged = SquadAction(SquadVerb.MOVE, x=0.5 + 1e-4, y=0.5)  # the same cell on a 40 x 30 map
+    elsewhere = SquadAction(SquadVerb.MOVE, x=0.9, y=0.5)
+    assert [len(c) for c in sent(Script(move, nudged, elsewhere), steps)] == [1, 0, 1]
+
+
+def test_an_attacks_unused_x_and_y_dont_make_it_a_new_order():
+    steps = [[busy(1, 3, 1)]] * 2
+    assert [len(c) for c in sent(Script(ATTACK, SquadAction(SquadVerb.ATTACK, target=0, x=0.1)), steps)] == [
+        1,
+        0,
+    ]
+
+
+def test_a_no_op_or_another_order_in_between_ends_the_skip_only_if_it_was_sent():
+    steps = [[busy(1, 3, 1)]] * 4
+    stop = SquadAction(SquadVerb.STOP)
+    assert [len(c) for c in sent(Script(ATTACK, SquadAction(), ATTACK, stop), steps)] == [1, 0, 0, 1]
+    assert [len(c) for c in sent(Script(ATTACK, stop, ATTACK, ATTACK), steps)] == [1, 1, 1, 0]

@@ -47,6 +47,7 @@ This is a navigational aid to track the utility/role of each file and directory 
 - recorder.py: records battles as they're played
   - each battle is a folder in its run folder's episodes/, with episode.json and steps.jsonl.gz
 - serialize.py: turns battle related data into json and back
+- stats.py: summarizes recorded runs to ensure quality data before training
 
 ### render/: converts game state into format for VLA inputs
 - state_vector.py: converts Observation into a representative vector
