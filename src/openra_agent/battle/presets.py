@@ -56,6 +56,10 @@ def load_preset(name_or_path: str | Path) -> Scenario:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as error:
         raise PresetError(path, [f"it isn't valid YAML: {error}"]) from None
+    return scenario_from_data(data, path)
+
+
+def scenario_from_data(data: object, path: Path) -> Scenario:
     if not isinstance(data, dict):
         raise PresetError(path, ["it must hold a mapping of keys such as width, height, own and enemy"])
 

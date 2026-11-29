@@ -43,6 +43,11 @@ This is a navigational aid to track the utility/role of each file and directory 
   - stores a hashed fingerprint of settings to ensure compared results are from the same suite
   - play_suite plays every battle a number of times in parallel and returns the battles' results
 
+### record/: records what a squad agent sees and does each step, as training data for the VLA
+- recorder.py: records battles as they're played
+  - each battle is a folder in its run folder's episodes/, with episode.json and steps.jsonl.gz
+- serialize.py: turns battle related data into json and back
+
 ### render/: converts game state into format for VLA inputs
 - state_vector.py: converts Observation into a representative vector
 - views.py: converts Observation into a representative image

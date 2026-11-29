@@ -3,8 +3,10 @@ defines what a squad can do in one step
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
+from numbers import Real
 
 from openra_agent.battle.scenario import MAX_SQUAD_SIZE
 from openra_agent.core.interfaces import LayerAction
@@ -37,6 +39,7 @@ class LabelledAction(LayerAction):
     action: SquadAction
     label: SquadAction
 
+
 # to_cell and to_fraction allow commands to give relative locations on maps of various sizes, useful for search
 def to_cell(fraction: float, size: int) -> int:
     return 1 + math.floor(fraction * max(size - 3, 0) + 0.5)  # halves round up, not to even
@@ -66,12 +69,53 @@ def action_problems(action: SquadAction) -> list[str]:
     return found
 
 
+VERBS = tuple(SquadVerb)
+UNITS = (ALL_UNITS, *range(MAX_SQUAD_SIZE))
+VERB_START = 0
+UNIT_START = VERB_START + len(VERBS)
+TARGET_START = UNIT_START + len(UNITS)
+XY_START = TARGET_START + ENEMY_SLOTS
+ACTION_SIZE = XY_START + 2  # 18
+ACTION_VERSION = 1
+
+
 def encode(action: SquadAction) -> list[float]:
-    raise NotImplementedError("Not built yet")
+    if not isinstance(action, SquadAction):
+        raise TypeError(f"encode takes a SquadAction, not {type(action).__name__}")
+    found = action_problems(action)
+    if found:
+        raise ValueError(f"bad SquadAction {action}:\n- " + "\n- ".join(found))
+    numbers = [0.0] * ACTION_SIZE
+    numbers[VERB_START + VERBS.index(action.verb)] = 1.0
+    numbers[UNIT_START + UNITS.index(action.unit)] = 1.0
+    numbers[TARGET_START + action.target] = 1.0
+    numbers[XY_START] = 2 * action.x - 1
+    numbers[XY_START + 1] = 2 * action.y - 1
+    return numbers
 
 
-def decode(numbers: list[float]) -> SquadAction:
-    raise NotImplementedError("Not built yet")
+def decode(numbers: Sequence[float]) -> SquadAction:
+    if isinstance(numbers, str | bytes) or len(numbers) != ACTION_SIZE:
+        raise ValueError(f"an action vector has {ACTION_SIZE} numbers, not {len(numbers)}")
+    for index, value in enumerate(numbers):
+        if not (isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)):
+            raise ValueError(f"action vector number {index} is {value!r}, not a finite number")
+    numbers = [float(value) for value in numbers]
+    return SquadAction(
+        VERBS[_largest(numbers[VERB_START:UNIT_START])],
+        UNITS[_largest(numbers[UNIT_START:TARGET_START])],
+        _largest(numbers[TARGET_START:XY_START]),
+        _fraction(numbers[XY_START]),
+        _fraction(numbers[XY_START + 1]),
+    )
+
+
+def same_action(first: SquadAction, second: SquadAction, tolerance: float = 1e-6) -> bool:
+    return (
+        (first.verb, first.unit, first.target) == (second.verb, second.unit, second.target)
+        and abs(first.x - second.x) <= tolerance
+        and abs(first.y - second.y) <= tolerance
+    )
 
 
 class SquadCodec:
@@ -121,3 +165,11 @@ def _whole(value: object) -> bool:
 
 def _number(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _largest(group: Sequence[float]) -> int:
+    return max(range(len(group)), key=lambda index: (group[index], -index))
+
+
+def _fraction(number: float) -> float:
+    return min(1.0, max(0.0, (number + 1) / 2))

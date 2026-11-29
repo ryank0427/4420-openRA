@@ -209,6 +209,21 @@ def test_play_battle_reports_every_step_like_the_runner():
     assert seen == [(1, 0, [], 10), (2, 10, [], 20), (3, 20, [], 30)]
 
 
+def test_play_battle_gives_each_steps_reward_to_on_battle_step():
+    seen = []
+    env = BattleEnv(FakeGame(), 3, WEIGHTS)
+    summary = play_battle(
+        env,
+        small_battle(0, enemy_control=EnemyControl.HOLD),
+        Idle(),
+        CommandsCodec(),
+        on_battle_step=seen.append,
+    )
+    assert [step.observation.tick for step in seen] == [10, 20, 30]
+    assert [step.done for step in seen] == [False, False, True] and seen[-1].outcome == "draw"
+    assert round(sum(step.reward for step in seen), 6) == summary.reward
+
+
 def test_rewards_rank_wins_above_draws_above_losses_on_the_fake_game():
     env = BattleEnv(FakeGame(), 500, WEIGHTS)
     played = [play_battle(env, small_battle(seed), AttackNearest(), CommandsCodec()) for seed in range(20)]

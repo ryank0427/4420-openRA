@@ -9,11 +9,15 @@ from openra_agent.battle.scenario import MAX_SQUAD_SIZE
 from openra_agent.core.interfaces import CommandsAction
 from openra_agent.core.types import Command, Observation, Unit, Verb
 from openra_agent.squads.action import (
+    ACTION_SIZE,
     ALL_UNITS,
     SquadAction,
     SquadCodec,
     SquadVerb,
     action_problems,
+    decode,
+    encode,
+    same_action,
     to_cell,
     to_fraction,
 )
@@ -170,3 +174,86 @@ def test_every_random_valid_action_gives_valid_commands_for_the_squads_own_units
                 assert command.target_x is None or (
                     1 <= command.target_x <= 28 and 1 <= command.target_y <= 20
                 )
+
+
+# ---- step 7.3: the action vector
+
+
+def every_action():
+    fractions = (0.0, 1.0, 0.5, 0.1, 1 / 3, to_fraction(7, 30), to_fraction(13, 41))
+    for verb in SquadVerb:
+        for unit_slot in (ALL_UNITS, *range(MAX_SQUAD_SIZE)):
+            for target in range(ENEMY_SLOTS):
+                for x in fractions:
+                    yield SquadAction(verb, unit_slot, target, x, fractions[-1 - fractions.index(x)])
+
+
+def test_every_action_survives_encoding_and_decoding():
+    count = 0
+    for action in every_action():
+        numbers = encode(action)
+        assert len(numbers) == ACTION_SIZE and all(-1 <= n <= 1 for n in numbers)
+        decoded = decode(numbers)
+        assert same_action(decoded, action), action
+        assert CODEC.to_commands(decoded, view(width=41, height=30)) == commands(
+            action, view(width=41, height=30)
+        )
+        count += 1
+    assert count == 5 * 6 * 5 * 7
+
+
+def test_the_layout_is_fixed():
+    """changing this layout means a new ACTION_VERSION: recordings and trained models read it"""
+    assert ACTION_SIZE == 18
+    numbers = encode(SquadAction(SquadVerb.ATTACK, unit=2, target=3, x=0.25, y=1.0))
+    assert numbers == [0, 0, 0, 1, 0] + [0, 0, 0, 1, 0, 0] + [0, 0, 0, 1, 0] + [-0.5, 1.0]
+    assert encode(SquadAction()) == [1, 0, 0, 0, 0] + [1, 0, 0, 0, 0, 0] + [1, 0, 0, 0, 0] + [0.0, 0.0]
+
+
+def test_ten_thousand_random_vectors_all_decode_to_valid_actions():
+    rng = random.Random(73)
+    for _ in range(10_000):
+        action = decode([rng.uniform(-1.5, 1.5) for _ in range(ACTION_SIZE)])
+        assert action_problems(action) == []
+
+
+def test_the_largest_number_in_each_group_wins_and_ties_go_to_the_first():
+    numbers = [0.1, 0.9, 0.3, 0.2, 0.0] + [0.4, 0.4, 0, 0, 0, 0] + [-1, -1, -1, -1, -1] + [2.0, -3.0]
+    assert decode(numbers) == SquadAction(SquadVerb.MOVE, ALL_UNITS, 0, 1.0, 0.0)  # x and y clamped
+    assert decode([0.0] * ACTION_SIZE) == SquadAction()
+
+
+def test_decode_takes_numpy_floats():
+    numpy = pytest.importorskip("numpy")
+    action = SquadAction(SquadVerb.MOVE, 4, 1, 0.75, 0.2)
+    assert same_action(decode(numpy.array(encode(action), dtype=numpy.float32)), action)
+
+
+@pytest.mark.parametrize(
+    ("numbers", "problem"),
+    [
+        ([0.0] * 5, "an action vector has 18 numbers, not 5"),
+        ([0.0] * 19, "not 19"),
+        ([0.0] * 17 + [math.nan], "number 17 is nan"),
+        ([math.inf] + [0.0] * 17, "number 0 is inf"),
+        ([True] + [0.0] * 17, "number 0 is True"),
+        (["1"] + [0.0] * 17, "number 0 is '1'"),
+    ],
+)
+def test_a_bad_vector_is_refused(numbers, problem):
+    with pytest.raises(ValueError, match=problem):
+        decode(numbers)
+
+
+def test_encode_refuses_a_bad_action():
+    with pytest.raises(ValueError, match="bad SquadAction"):
+        encode(SquadAction(SquadVerb.MOVE, x=1.5))
+    with pytest.raises(TypeError, match="encode takes a SquadAction, not CommandsAction"):
+        encode(CommandsAction())
+
+
+def test_same_action_allows_only_float_rounding_in_x_and_y():
+    action = SquadAction(SquadVerb.MOVE, 1, 0, 0.1, 0.2)
+    assert same_action(action, SquadAction(SquadVerb.MOVE, 1, 0, 0.1 + 1e-12, 0.2))
+    assert not same_action(action, SquadAction(SquadVerb.MOVE, 1, 0, 0.11, 0.2))
+    assert not same_action(action, SquadAction(SquadVerb.ATTACK_MOVE, 1, 0, 0.1, 0.2))

@@ -9,9 +9,9 @@ import pickle
 import queue
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
-from openra_agent.battle.env import BattleEnv, BattleSummary, play_battle
+from openra_agent.battle.env import BattleEnv, BattleStep, BattleSummary, play_battle
 from openra_agent.battle.oramap import write_oramap
 from openra_agent.battle.rewards import RewardWeights
 from openra_agent.battle.scenario import Scenario
@@ -28,6 +28,22 @@ ERROR_LENGTH = 500  # max error length saved
 MakeClient = Callable[[str, int], GameClient]  # (url, ticks per step) -> GameClient
 MakeAgent = Callable[[], Agent]
 MakeCodec = Callable[[], Codec]
+
+
+class EpisodeRecording(Protocol):
+
+    def battle_step(self, step: BattleStep) -> None: ...
+
+    def finish(self, summary: BattleSummary) -> None: ...
+
+    def discard(self) -> None: ...
+
+
+class BattleRecorder(Protocol):
+
+    def start(
+        self, index: int, job: "BattleJob", worker: int, attempt: int, agent: Agent
+    ) -> EpisodeRecording: ...
 
 
 @dataclass(frozen=True)
@@ -62,12 +78,13 @@ def play_many(
     retries: int = 1,
     processes: bool = True,
     on_result: Callable[[JobResult], None] | None = None,
+    recorder: BattleRecorder | None = None,
 ) -> list[JobResult]:
     if not urls:
         raise ValueError("play_many needs at least one server url")
     if retries < 0:
         raise ValueError(f"retries must be at least 0, not {retries}")
-    run = _Settings(settings, weights or RewardWeights(), retries)
+    run = _Settings(settings, weights or RewardWeights(), retries, recorder)
     if not jobs:
         return []
     if not processes:
@@ -81,7 +98,12 @@ def play_many(
             return results
         finally:
             player.close()
-    for name, value in (("make_agent", make_agent), ("make_client", make_client), ("make_codec", make_codec)):
+    for name, value in (
+        ("make_agent", make_agent),
+        ("make_client", make_client),
+        ("make_codec", make_codec),
+        ("recorder", recorder),
+    ):
         _check_picklable(name, value)
     return _in_processes(list(urls), list(jobs), make_client, make_agent, make_codec, run, on_result)
 
@@ -91,6 +113,7 @@ class _Settings:
     steps: StepSettings
     weights: RewardWeights
     retries: int
+    recorder: BattleRecorder | None = None
 
 
 class _Player:
@@ -120,9 +143,24 @@ class _Player:
             if self.client is None:
                 self.client = self._new_client()
             env = BattleEnv(self.client, self.settings.steps.max_steps, self.settings.weights)
+            recorder = self.settings.recorder
+            episode = None
             try:
-                summary = play_battle(env, job.scenario, self.agent, self.codec, seed=job.seed)
+                if recorder is not None:
+                    episode = recorder.start(index, job, self.worker, attempts, self.agent)
+                summary = play_battle(
+                    env,
+                    job.scenario,
+                    self.agent,
+                    self.codec,
+                    seed=job.seed,
+                    on_battle_step=episode.battle_step if episode is not None else None,
+                )
+                if episode is not None:
+                    episode.finish(summary)
             except Exception as failure:  # noqa: BLE001
+                if episode is not None:
+                    episode.discard()
                 error = f"{type(failure).__name__}: {failure}"[:ERROR_LENGTH]
                 log.warning(
                     "worker %d: %s (seed %s) failed on attempt %d: %s",
@@ -150,7 +188,7 @@ class _Player:
             client, self.client = self.client, None
             try:
                 client.close()
-            except Exception as failure:
+            except Exception as failure:  # noqa: BLE001 - a client that can't close is already gone
                 log.debug("worker %d: closing its client failed: %r", self.worker, failure)
 
 
@@ -171,7 +209,7 @@ def _worker(
             results.put(player.play(*item))
     except KeyboardInterrupt:
         pass
-    except Exception as failure:
+    except Exception as failure:  # noqa: BLE001 - reported to the main process, which goes on without it
         results.put(("worker failed", worker, f"{type(failure).__name__}: {failure}"[:ERROR_LENGTH]))
     finally:
         if player is not None:
@@ -237,7 +275,7 @@ def _in_processes(
 def _check_picklable(name: str, value: object) -> None:
     try:
         pickle.dumps(value)
-    except Exception as failure:
+    except Exception as failure:  # noqa: BLE001 - pickling can fail in many ways; each gets the same advice
         raise TypeError(
             f"{name} is sent to worker processes, so it must be picklable (a module-level function, a class or a "
             f"functools.partial of one, not a lambda or nested function): {failure}"

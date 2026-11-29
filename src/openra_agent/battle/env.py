@@ -7,7 +7,7 @@ play_battle runs one agent through a battle and returns a BattleSummary
 
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 
 from openra_agent.battle.rewards import RewardTerms, RewardWeights, army_scale, reward_terms, unit_cost
@@ -27,6 +27,9 @@ class BattleStep:
     outcome: str | None  # "win"|"lose"|"draw" on final step OW None
     terms: RewardTerms = field(default_factory=RewardTerms)
     server_reward: float | None = None  # reward calculated by openRA-RL
+
+
+OnBattleStep = Callable[[BattleStep], None]
 
 
 class BattleEnv:
@@ -117,7 +120,9 @@ def play_battle(
     codec: Codec,
     on_step: OnStep | None = None,
     seed: int | None = None,
+    on_battle_step: OnBattleStep | None = None,
 ) -> BattleSummary:
+    """on_battle_step gets each step's BattleStep, with its reward, after on_step"""
     started = time.monotonic()
     agent.reset()
     agent.start_battle(scenario)
@@ -132,6 +137,8 @@ def play_battle(
         step = env.step(commands)
         if on_step is not None:
             on_step(env.steps, observation, commands, step.observation)
+        if on_battle_step is not None:
+            on_battle_step(step)
         observation = step.observation
         totals += step.terms
         reward += step.reward
