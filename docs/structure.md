@@ -53,6 +53,9 @@ This is a navigational aid to track the utility/role of each file and directory 
 - export.py: turns recorded runs into a LeRobot dataset, one frame per squad step
 - train.py: fine-tunes SmolVLA on a dataset with lerobot-train, with fixes for Windows
 - check.py: evaluate how often a trained model's actions match the teacher's labels on battles it didn't train on
+- agent.py: VLAAgent plays a trained checkpoint as a squad agent, from the same inputs it trained on
+  - make_agent("vla:<checkpoint>") wraps it in SquadManager(skip_repeats=True)
+- choose.py: picks a training run's best checkpoint by playing each on val_v1
 
 ### render/: converts game state into format for VLA inputs
 - inputs.py: squad_inputs gives the state vector, both images and the instruction for a squad's view

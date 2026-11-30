@@ -9,12 +9,23 @@ from pathlib import Path
 import yaml
 
 from openra_agent import __version__
-from openra_agent.agents import AGENT_NAMES, make_agent
+from openra_agent.agents import VLA_PREFIX, agent_name, make_agent
 from openra_agent.battle.examples import small_battle
 from openra_agent.battle.scenario import EnemyControl
 from openra_agent.core.config import CONFIG_DIR, Config, ConfigError, load_config
 from openra_agent.core.provenance import collect_meta
 from openra_agent.eval.mixes import TRAINING_SEEDS
+
+AGENT_HELP = "who plays our side: attack-nearest, random, teacher, teacher-labels, or vla:<checkpoint folder>"
+
+
+def short_label(agent: str) -> str:
+    """the agent's name for results and run folders; a vla:<checkpoint> path becomes vla-<run>-<step>"""
+    if agent.startswith(VLA_PREFIX):
+        from openra_agent.policies.agent import checkpoint_label
+
+        return checkpoint_label(agent)
+    return agent
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -48,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     battle.add_argument("--enemy", type=int, default=3, help="enemy units (default: 3)")
     battle.add_argument("--hold", action="store_true", help="the enemy stays put, rather than hunting us")
     battle.add_argument("--fog", action="store_true", help="we see only what's near our units")
-    battle.add_argument("--agent", choices=AGENT_NAMES, default="attack-nearest", help="who plays our side")
+    battle.add_argument("--agent", type=agent_name, default="attack-nearest", help=AGENT_HELP)
     battle.add_argument(
         "--battles", type=int, default=1, help="how many to play, with the seed going up by one"
     )
@@ -58,12 +69,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="only draw how it starts: instant, plays nothing, no Docker needed",
     )
 
+    choose = commands.add_parser(
+        "choose",
+        parents=[config_options],
+        help="play every checkpoint of a training run on the validation suite and choose the best (needs the vla extra)",
+    )
+    choose.add_argument("--run", required=True, help="a training run folder in data/train/")
+    choose.add_argument("--suite", default="val_v1", help="the suite to choose on (default: val_v1)")
+    choose.add_argument("--repeats", type=int, default=2, help="times each battle is played (default: 2)")
+    choose.add_argument(
+        "--check-frames",
+        type=int,
+        default=500,
+        help="held-out frames to check each checkpoint on, for comparison; 0 skips it (default: 500)",
+    )
+    choose.add_argument("--check-dataset", default="holdout", help="the held-out dataset (default: holdout)")
+    choose.add_argument("--pool", default="main", help="the running pool to play on (default: main)")
+    choose.add_argument(
+        "--url",
+        action="append",
+        default=[],
+        help="play on this server instead of a pool; repeat for more workers",
+    )
+
     evaluate = commands.add_parser(
         "eval",
         parents=[config_options],
         help="play every battle of a suite with an agent, on a running pool, and save the results",
     )
-    evaluate.add_argument("--agent", choices=AGENT_NAMES, required=True, help="who plays our side")
+    evaluate.add_argument("--agent", type=agent_name, required=True, help=AGENT_HELP)
     evaluate.add_argument("--suite", required=True, help="a suite in configs/suites/, or a suite's folder")
     evaluate.add_argument("--repeats", type=int, default=2, help="times each battle is played (default: 2)")
     evaluate.add_argument(
@@ -83,7 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[config_options],
         help="record an agent playing battles from the training mix, on a running pool, as training data",
     )
-    record.add_argument("--agent", choices=AGENT_NAMES, required=True, help="who plays our side")
+    record.add_argument("--agent", type=agent_name, required=True, help=AGENT_HELP)
     record.add_argument(
         "--each", type=int, required=True, help="battles of each fog x enemy combination, so 4x this in all"
     )
@@ -237,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
         return _battle(config, args)
     elif args.command == "eval":
         return _eval(config, args)
+    elif args.command == "choose":
+        return _choose(config, args)
     elif args.command == "record":
         return _record(config, args)
     elif args.command == "export":
@@ -297,7 +333,7 @@ def _eval(config: Config, args: argparse.Namespace) -> int:
     from openra_agent.eval.suite import SuiteError, load_suite
 
     _setup_logging()
-    label = args.label or args.agent
+    label = args.label or short_label(args.agent)
     try:
         suite = load_suite(Path(args.suite) if Path(args.suite).is_dir() else args.suite)
     except (FileNotFoundError, SuiteError, ValueError) as error:
@@ -378,8 +414,9 @@ def _record(config: Config, args: argparse.Namespace) -> int:
     settings = StepSettings.from_config(
         load_config(local=False)
     )  # the suites' step settings, on every machine
-    label = f"{args.agent}(noise={args.noise})" if args.noise else args.agent
-    name = args.name or (f"{args.agent}_noise{args.noise}" if args.noise else args.agent)
+    short = short_label(args.agent)
+    label = f"{short}(noise={args.noise})" if args.noise else short
+    name = args.name or (f"{short}_noise{args.noise}" if args.noise else short)
     folder = new_recording(config, name, server_pool)
     last = max(int(scenario.name.removeprefix("gen_")) for scenario in scenarios)
     print(f"{label} records {len(jobs)} battles (seeds {args.first_seed}-{last}) on {len(urls)} workers")
@@ -528,6 +565,94 @@ def _stats(folders: list[Path]) -> int:
     for problem in problems:
         print(f"  {problem}")
     return 1 if problems else 0
+
+
+def _choose(config: Config, args: argparse.Namespace) -> int:
+    from openra_agent.eval import run
+    from openra_agent.eval.compare import agent_stats, stats_text
+    from openra_agent.eval.suite import SuiteError, load_suite
+    from openra_agent.policies.agent import checkpoint_label
+    from openra_agent.policies.choose import CheckpointResult, best, save_choice, step_of, table
+    from openra_agent.policies.train import checkpoints
+
+    _setup_logging()
+    train_run = Path(args.run)
+    found = checkpoints(train_run)
+    if not found:
+        print(
+            f"error: no checkpoints in {train_run}; give a training run folder from oa train", file=sys.stderr
+        )
+        return 1
+    try:
+        suite = load_suite(Path(args.suite) if Path(args.suite).is_dir() else args.suite)
+    except (FileNotFoundError, SuiteError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    if args.url:
+        urls, server_pool = list(args.url), None
+    else:
+        pool = _pool_urls(config, args.pool)
+        if isinstance(pool, str):
+            print(f"error: {pool}", file=sys.stderr)
+            return 1
+        urls, server_pool = pool
+    print(f"choosing among {len(found)} checkpoints of {train_run.name} on {suite.name} x{args.repeats}")
+    results: list[CheckpointResult] = []
+    try:
+        for checkpoint in found:
+            agent = f"vla:{checkpoint}"
+            label = checkpoint_label(agent)
+            folder = run.new_run(config, suite, label, server_pool)
+            played = run.evaluate(suite, agent, args.repeats, urls, label=label)
+            run.save_run(played, folder)
+            stats = agent_stats(played)
+            print(stats_text(stats), flush=True)
+            failed = sum(result.summary is None for result in played)
+            outcomes = [result.summary.outcome for result in played if result.summary is not None]
+            results.append(
+                CheckpointResult(
+                    str(checkpoint),
+                    label,
+                    step_of(checkpoint),
+                    outcomes.count("win"),
+                    outcomes.count("draw"),
+                    outcomes.count("lose"),
+                    failed,
+                    str(folder),
+                )
+            )
+        if args.check_frames > 0:
+            results = _with_checks(config, results, args.check_dataset, args.check_frames)
+    except KeyboardInterrupt:
+        print("stopped: the checkpoints played so far are saved as oa eval runs", file=sys.stderr)
+        return 130
+    chosen = best(results)
+    print(table(results, chosen))
+    suite_info = {"name": suite.name, "fingerprint": suite.fingerprint, "repeats": args.repeats}
+    print(f"chosen: {chosen.checkpoint}\nsaved: {save_choice(train_run, suite_info, results, chosen)}")
+    return 0
+
+
+def _with_checks(config: Config, results: list, dataset: str, frames: int) -> list:
+    import dataclasses
+
+    from openra_agent.policies.agent import vla_settings
+    from openra_agent.policies.check import check
+
+    root = dataset_root(config, dataset)
+    if not (root / "export.json").is_file():
+        print(f"note: no dataset {dataset}, so no held-out checks", file=sys.stderr)
+        return results
+    device, precision = vla_settings()
+    checked = []
+    for result in results:
+        summary = check(Path(result.checkpoint), root, frames, device, precision).to_dict()
+        print(
+            f"{result.label}: verb {summary['verb_accuracy']}, target {summary['target_accuracy']}",
+            flush=True,
+        )
+        checked.append(dataclasses.replace(result, check=summary))
+    return checked
 
 
 def _pool_urls(config: Config, name: str) -> tuple[list[str], dict] | str:
