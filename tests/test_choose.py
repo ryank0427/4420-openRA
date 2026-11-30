@@ -81,3 +81,23 @@ def test_oa_choose_plays_every_checkpoint_and_saves_the_choice(tmp_path, monkeyp
 def test_oa_choose_needs_a_training_run_with_checkpoints(tmp_path, capsys):
     assert cli.main(["choose", "--run", str(tmp_path), "--url", "fake"]) == 1
     assert "no checkpoints in" in capsys.readouterr().err
+
+
+def test_oa_choose_steps_plays_only_the_checkpoints_named(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(parallel, "live_client", lambda url, ticks: FakeGame(ticks))
+    monkeypatch.setattr(run, "make_agent", stand_in_agent)
+    train_run = tmp_path / "train" / "20261130-000000_full"
+    for step in ("005000", "010000", "015000"):
+        folder = train_run / "lerobot" / "checkpoints" / step / "pretrained_model"
+        folder.mkdir(parents=True)
+        (folder / "config.json").write_text("{}", encoding="utf-8")
+    save_suite(Suite("tiny", [small_battle(1)], 60, 10), tmp_path / "suites" / "tiny")
+    options = ["--run", str(train_run), "--suite", str(tmp_path / "suites" / "tiny"), "--url", "fake"]
+    common = ["--check-frames", "0", "--repeats", "1", "--set", f"paths.data={tmp_path.as_posix()}"]
+    assert cli.main(["choose", *options, *common, "--steps", "10000,15000"]) == 0
+    chosen = json.loads((train_run / CHOSEN).read_text(encoding="utf-8"))
+    assert [r["step"] for r in chosen["results"]] == [10000, 15000]
+    assert cli.main(["choose", *options, *common, "--steps", "20000"]) == 1
+    assert "no checkpoint at step [20000]" in capsys.readouterr().err
+    assert cli.main(["choose", *options, *common, "--steps", "ten"]) == 1
+    assert "--steps must be training steps" in capsys.readouterr().err

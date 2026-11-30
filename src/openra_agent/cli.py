@@ -76,6 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     choose.add_argument("--run", required=True, help="a training run folder in data/train/")
     choose.add_argument("--suite", default="val_v1", help="the suite to choose on (default: val_v1)")
+    choose.add_argument(
+        "--steps",
+        default=None,
+        help="only these checkpoints, by training step, e.g. 15000,20000,25000 (default: every checkpoint)",
+    )
     choose.add_argument("--repeats", type=int, default=2, help="times each battle is played (default: 2)")
     choose.add_argument(
         "--check-frames",
@@ -583,6 +588,21 @@ def _choose(config: Config, args: argparse.Namespace) -> int:
             f"error: no checkpoints in {train_run}; give a training run folder from oa train", file=sys.stderr
         )
         return 1
+    if args.steps:
+        try:
+            wanted = {int(step) for step in args.steps.split(",") if step.strip()}
+        except ValueError:
+            print(
+                f"error: --steps must be training steps separated by commas, not {args.steps!r}",
+                file=sys.stderr,
+            )
+            return 1
+        missing = sorted(wanted - {step_of(checkpoint) for checkpoint in found})
+        if missing:
+            have = ", ".join(str(step_of(checkpoint)) for checkpoint in found)
+            print(f"error: no checkpoint at step {missing}; {train_run.name} has {have}", file=sys.stderr)
+            return 1
+        found = [checkpoint for checkpoint in found if step_of(checkpoint) in wanted]
     try:
         suite = load_suite(Path(args.suite) if Path(args.suite).is_dir() else args.suite)
     except (FileNotFoundError, SuiteError, ValueError) as error:
