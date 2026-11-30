@@ -44,7 +44,7 @@ ENGAGE_RULES = ("attack", "attack_move")  # how the squad attacks an enemy
 """
 engage added as potential fix for losing scenarios where the squad failed to effectively handle a jeep circling them
 setting engage to attack_move allowed the squad to take out the jeeps but performed slightly worse overall,
-losing in other scenarios where focusing fire would have been more successful
+instead losing in other scenarios where focusing fire would have been more successful
 """
 
 
